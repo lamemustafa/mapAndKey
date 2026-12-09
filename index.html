@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page name. This <title> is the one place it is written: the heading below and the launch video (wire/launch/cut.html) read it from here. -->
+<title>The 543</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,300..800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a survey sheet. The map is the page; ink-on-paper interface; colour belongs to the parties only. */
+  color-scheme: light;
+  --paper:#F2F4F1; --sheet:#FBFCFA; --water:#D9E7EC; --water-ink:#55808F; --ink:#14202B; --ink-2:#47535E; --ink-3:#87919A; --rule:#D3D8D3;
+  --display:"Anek Latin","Arial Narrow",system-ui,sans-serif;
+  --body:"Anek Latin",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.35;font-stretch:100%;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input{font:inherit;color:inherit}
+a{color:inherit;text-underline-offset:2px;text-decoration-thickness:1px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 388px;height:100%}
+
+/* ---------- stage (the map) */
+.stage{position:relative;min-width:0;overflow:hidden;background:var(--paper)}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+.grat{fill:none;stroke:#D2D8D4;stroke-width:.6;vector-effect:non-scaling-stroke}
+.land{fill:var(--water);stroke:none}
+.sea{fill:none;stroke:#C9DEE6;stroke-width:11;stroke-linejoin:round;stroke-linecap:butt;pointer-events:none}   /* widths are in map units: the tints keep their distance from the coast at every zoom */
+.sea.s5{stroke:#ECF1F0;stroke-width:200}.sea.s4{stroke:#E8EFEF;stroke-width:108}.sea.s3{stroke:#E4EDED;stroke-width:52}.sea.s2{stroke:#DAE8EB;stroke-width:27}
+.seat{stroke:#FBFCFA;stroke-width:.55;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .35s ease,opacity .25s ease}
+.seat.pdim{opacity:.35}
+.zoomed .tick,.zoomed .proj{display:none}
+.stateline{fill:none;stroke:#14202B;stroke-opacity:.62;stroke-width:.85;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.border{fill:none;stroke:#14202B;stroke-width:1.05;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.coast{fill:none;stroke:#3F6B7C;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.hl{fill:none;stroke:#14202B;stroke-width:2.2;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.hl.sel{stroke-width:1.5}
+.lift{stroke:none;pointer-events:none;filter:url(#lift)}
+.hl-halo{fill:none;stroke:#FBFCFA;stroke-width:3.4;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.lbl-state{font:650 9.5px/1 var(--body);font-stretch:88%;letter-spacing:.085em;text-transform:uppercase;fill:var(--ink);
+  paint-order:stroke;stroke:rgba(251,252,250,.78);stroke-width:2.2px;stroke-linejoin:round;text-anchor:middle;pointer-events:none}
+.lbl-seat{font:550 10.5px/1 var(--body);font-stretch:86%;fill:var(--ink);paint-order:stroke;stroke:rgba(251,252,250,.86);
+  stroke-width:2.6px;stroke-linejoin:round;text-anchor:middle;pointer-events:none}
+.lbl-seat.far{fill:var(--ink-2);font-weight:450}
+.lbl-seat.sel{font-weight:750;font-size:13px;stroke:rgba(251,252,250,.95);stroke-width:3.4px}
+.lbl-water{font:italic 400 11.5px/1 Georgia,"Times New Roman",serif;letter-spacing:.14em;fill:var(--water-ink);text-anchor:middle;pointer-events:none}
+.lbl-water.big{font-size:13px;letter-spacing:.22em}
+.tick{font:400 9px/1 var(--mono);fill:var(--ink-3);pointer-events:none}
+
+.masthead{position:absolute;left:28px;top:22px;width:300px;pointer-events:none}
+.masthead>*{pointer-events:auto}
+h1{margin:0;font-family:var(--display);font-stretch:75%;font-weight:800;font-size:76px;line-height:.82;letter-spacing:-.012em}
+h1 small{display:block;font-size:13px;font-stretch:112%;font-weight:600;letter-spacing:.2em;text-transform:uppercase;margin:0 0 9px 2px;line-height:1}
+.deck{margin:13px 0 0 2px;font-size:16.5px;line-height:1.24;font-weight:450;max-width:268px;text-wrap:balance}
+.why{margin:10px 0 0 2px;font-size:12.5px;line-height:1.3;color:var(--ink-2);max-width:262px}
+
+.zoomed .masthead{left:16px;top:14px;width:auto;background:var(--sheet);border:1px solid var(--ink);border-radius:5px;padding:9px 14px 8px 12px;box-shadow:0 1px 0 rgba(20,32,43,.08)}
+.zoomed .deck,.zoomed .why{display:none}
+#why-bill{max-width:250px;font-size:12px;background:color-mix(in srgb,var(--paper,#F2F3EF) 88%,transparent);padding:5px 8px 6px;margin-left:-8px;border-radius:6px}
+.zoomed h1{font-size:38px;line-height:.86}
+.zoomed h1 small{font-size:9.5px;margin:0 0 5px 1px;letter-spacing:.18em}
+.zoomed .scale{background:rgba(251,252,250,.9);padding:5px 9px 4px;border-radius:5px;left:19px;bottom:16px}
+.masthead,h1,h1 small{transition:all .35s ease}
+.modes{position:absolute;left:28px;bottom:76px;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:999px;padding:2px;background:var(--sheet)}
+.seg button{border:0;background:none;padding:5px 12px 4px;border-radius:999px;font-size:13px;font-weight:550;font-stretch:92%;cursor:pointer;line-height:1.2}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.key{display:none;width:214px;font-size:12px;line-height:1.1}
+.key.on{display:block}
+.key .cap{font:600 10px/1 var(--body);font-stretch:108%;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);margin-bottom:6px}
+.key ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.key li{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:6px;align-items:center;white-space:nowrap}
+.key li b{font-weight:600;font-stretch:90%;overflow:hidden;text-overflow:ellipsis}
+.key li span{font:400 10.5px/1 var(--mono);color:var(--ink-2)}
+.key .rest{margin-top:5px;color:var(--ink-2);font-size:11.5px;line-height:1.25;white-space:normal}
+.key .hues{border:0;background:none;padding:0;margin:3px 0 0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;display:block}
+.zoomed .key,.zoomed .ramp{background:rgba(251,252,250,.94);border:1px solid var(--rule);border-radius:6px;padding:8px 10px 7px}
+.ramp{font:400 10px/1 var(--mono);color:var(--ink-2);display:none}
+.ramp.on{display:block}
+.ramp .bar{width:208px;height:9px;border-radius:2px;border:1px solid rgba(20,32,43,.25)}
+.ramp .ends{display:flex;justify-content:space-between;width:208px;margin-top:4px}
+.ramp .cap{font:500 11.5px/1.2 var(--body);color:var(--ink);margin-bottom:5px}
+.scale{position:absolute;left:28px;bottom:22px;font:400 9.5px/1 var(--mono);color:var(--ink-2);display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px}
+.scale i{display:block;height:5px;border:1px solid var(--ink-2);border-top:0;margin-bottom:3px}
+.scale .soi{font:400 11.5px/1.2 var(--body);color:var(--ink-2)}
+.scale .ind{font:400 11.5px/1.2 var(--body);color:var(--ink-2);flex-basis:100%;max-width:max-content}
+.scale .soi,.scale .ind{background:rgba(251,252,250,.86);padding:1px 4px;border-radius:3px}
+.soi-m{display:none}
+.zoomer{position:absolute;right:16px;bottom:18px;display:flex;flex-direction:column;border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--sheet)}
+.zoomer button{border:0;background:none;width:30px;height:28px;font-size:17px;line-height:1;cursor:pointer}
+.zoomer button+button{border-top:1px solid var(--rule)}
+.zoomer button:hover,.seg button:hover:not([aria-pressed="true"]){background:#E9ECE8}
+
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#F6F7F4;border-radius:6px;padding:8px 10px 7px;min-width:150px;max-width:250px;
+  font-size:12.5px;line-height:1.25;opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s;z-index:5}
+.tip.on{opacity:1;transform:none}
+.tip.tap{pointer-events:auto}
+.tip .open{display:block;width:100%;min-height:44px;margin:8px 0 2px;border:1px solid #F6F7F4;border-radius:8px;background:none;color:#F6F7F4;font:600 14px var(--body);cursor:pointer}
+.tip b{display:block;font-size:14.5px;font-weight:650;font-stretch:92%}
+.tip .p{display:flex;align-items:center;gap:6px;margin-top:3px}
+.tip .m{color:#B9C2C9;font:400 10.5px/1.3 var(--mono);margin-top:4px}
+.chip{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none;box-shadow:inset 0 0 0 1px rgba(20,32,43,.18)}
+
+/* ---------- rail */
+.rail{background:var(--sheet);border-left:1px solid var(--ink);display:flex;flex-direction:column;min-height:0}
+.find{position:relative;padding:14px 18px 10px;border-bottom:1px solid var(--rule)}
+.find input{width:100%;border:1px solid var(--ink-3);border-radius:8px;background:#fff;padding:7px 10px 6px;font-size:14px}
+.find input::placeholder{color:var(--ink-3)}
+.hits{position:absolute;left:18px;right:18px;top:50px;background:#fff;border:1px solid var(--ink);border-radius:8px;z-index:6;overflow:hidden;display:none;box-shadow:0 8px 22px rgba(20,32,43,.14)}
+.hits.on{display:block}
+.hits button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:none;padding:7px 10px 6px;cursor:pointer;font-size:13.5px}
+.hits{max-height:min(72vh,590px);overflow-y:auto}
+.hits button{align-items:baseline}
+.hits button .l{display:flex;align-items:baseline;gap:6px;min-width:0}
+.hits button .l b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hits button .l .chip{align-self:center;transform:translateY(-1px)}
+.hits button .l em{font:400 10px var(--mono);color:var(--ink-3);font-style:normal}
+.hits button .r{color:var(--ink-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:58%}
+.hits mark{background:none;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--ink)}
+.hits .gh{display:flex;justify-content:space-between;align-items:baseline;padding:10px 10px 3px;font-size:10.5px;font-weight:650;font-stretch:108%;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);border-top:1px solid var(--rule)}
+.hits .gh:first-child{border-top:0;padding-top:8px}
+.hits .gh i{font:400 10px var(--mono);letter-spacing:.02em;text-transform:none;color:var(--ink-3);font-style:normal}
+.hits .none{padding:10px 11px 9px;font-size:13px;line-height:1.3;color:var(--ink-2)}
+.find kbd{position:absolute;right:27px;top:21px;font:500 10.5px/1 var(--mono);color:var(--ink-3);border:1px solid var(--rule);border-radius:4px;padding:3px 6px 2px;background:var(--sheet);pointer-events:none}
+.find input:focus~kbd,.find input:not(:placeholder-shown)~kbd{display:none}
+@media (hover:none){.find kbd{display:none}}
+@media (max-width:860px){.find{position:sticky;top:0;z-index:7;background:var(--sheet)}}
+.loc{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.loc .ring{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--ink);border-radius:50%;box-shadow:0 0 0 3px rgba(251,252,250,.9),inset 0 0 0 3px rgba(251,252,250,.9);animation:locp 1.2s ease-in-out infinite}
+@keyframes locp{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.07)}}
+.loc .edge{position:absolute;transform:translate(-50%,-50%);background:var(--ink);color:#F6F7F4;border-radius:999px;padding:5px 11px 4px 9px;font-size:12.5px;font-weight:600;white-space:nowrap;display:flex;gap:7px;align-items:center;box-shadow:0 4px 14px rgba(20,32,43,.25)}
+.loc .edge i{font-style:normal;display:inline-block}
+.hits button:hover,.hits button.cur{background:#EEF1ED}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:0 18px 0}
+.morecue{padding:5px 18px 6px;font:400 10px/1 var(--mono);letter-spacing:.04em;color:var(--ink-3)}
+.morecue[hidden]{display:none}
+.crumb{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px;padding:13px 0 0;font-size:12px;font-weight:600;font-stretch:108%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.crumb button{border:0;background:none;padding:0;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.crumb b{color:var(--ink);font-weight:700}
+.crumb .mb{text-decoration:none;display:inline-flex;align-items:baseline;gap:3px;border-radius:4px;padding:1px 3px 0;margin:-1px -1px 0 -2px}
+.crumb .mb i{font-style:normal;font-size:10px;transform:translateY(-1px);color:var(--ink)}
+.crumb .mb:hover,.crumb .mb[aria-expanded="true"]{background:#E4E8E2;color:var(--ink)}
+.crumb .cg{display:contents}
+.crumb .pn{margin-left:auto;display:inline-flex;align-items:center;gap:2px;letter-spacing:0;text-transform:none}
+.crumb .pn button{text-decoration:none;width:22px;height:22px;border:1px solid var(--rule);border-radius:50%;background:#fff;color:var(--ink);font-size:14px;line-height:1;display:grid;place-items:center;padding:0 0 2px}
+.crumb .pn button:hover{border-color:var(--ink)}
+.crumb .pn em{font:400 10.5px var(--mono);color:var(--ink-3);font-style:normal;min-width:52px;text-align:center}
+.rail{position:relative}
+.menu{position:absolute;left:18px;right:18px;background:#fff;border:1px solid var(--ink);border-radius:8px;z-index:6;overflow-y:auto;display:none;box-shadow:0 8px 22px rgba(20,32,43,.14)}
+.menu.on{display:block}
+.menu .gh{position:sticky;top:0;background:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 10px 5px;font-size:10.5px;font-weight:650;font-stretch:108%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--rule)}
+.menu .gh i{font:400 10px var(--mono);letter-spacing:0;text-transform:none;color:var(--ink-3);font-style:normal;white-space:nowrap}
+.menu u{display:inline-block;width:11px;height:7px;border-top:1.6px solid var(--ink);border-bottom:1.6px solid var(--ink-3);border-radius:1px;text-decoration:none;margin:0 2px 0 4px;transform:skewX(-18deg)}
+.menu button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;border:0;background:none;padding:6px 10px 5px;cursor:pointer;font-size:13.5px}
+.menu button .l{display:flex;align-items:baseline;gap:6px;min-width:0}
+.menu button .l b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu button .l em{font:400 10.5px var(--mono);color:var(--ink-3);font-style:normal;min-width:17px;text-align:right}
+.menu button .l .chip{align-self:center;transform:translateY(-1px)}
+.menu button .r{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.menu button:hover,.menu button.cur{background:#EEF1ED}
+.menu button.here .l b{font-weight:700}
+.menu button.here::after{content:"here";font:400 10px var(--mono);color:var(--ink-3);margin-left:auto;padding-left:8px}
+.menu button.here .r{display:none}
+.why details.lv .lvnote{grid-column:1/-1;margin:4px 0 0;color:var(--ink-2)}
+.why details.lv summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;list-style:none}
+.why details.lv summary::-webkit-details-marker{display:none}
+.why details.lv summary::after{content:" ↓"}
+.why details.lv[open] summary::after{content:" ↑"}
+.why details.lv div{display:grid;grid-template-columns:1fr 1fr;gap:1px 12px;margin-top:5px;padding:7px 9px 6px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px}
+.why details.lv a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub.noline{color:var(--ink-3);font-size:12.5px;line-height:1.3}
+h2{font-family:var(--display);font-stretch:80%;font-weight:750;font-size:34px;line-height:.95;margin:6px 0 2px;letter-spacing:-.005em;text-wrap:balance}
+.sub{color:var(--ink-2);font-size:13.5px;margin:0 0 4px}
+h3{font-size:11.5px;font-weight:650;font-stretch:108%;letter-spacing:.14em;text-transform:uppercase;margin:16px 0 7px;color:var(--ink-2)}
+#house{display:block;width:100%;height:auto;margin:4px 0 0}
+#house circle{cursor:pointer;transition:opacity .25s}
+#house circle.dim{opacity:.13}
+.house-cap{font-size:11.5px;line-height:1.3;color:var(--ink-3);margin:2px 0 0}
+.tally{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+.tally li{border-top:1px solid var(--rule)}
+.tally li:last-child{border-bottom:1px solid var(--rule)}
+.tally button{display:grid;grid-template-columns:12px minmax(50px,auto) minmax(0,1fr) auto 32px;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:5px 2px 4px;cursor:pointer}
+.tally button:hover,.tally button[aria-pressed="true"]{background:#EEF1ED}
+.tally .s{font-weight:650;font-stretch:90%;font-size:14px;white-space:nowrap}
+.tally .f{color:var(--ink-2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tally .n{font-weight:650;font-size:15px;text-align:right}
+.tally .d{font:400 10.5px/1 var(--mono);color:var(--ink-3);text-align:right}
+.tally-h{display:flex;justify-content:flex-end;gap:8px;font:400 9.5px/1 var(--mono);color:var(--ink-3);padding:0 2px 4px}
+.tally-h span:last-child{text-align:right;white-space:nowrap}
+.hist{display:block;width:100%;height:auto;margin:10px 0 0;overflow:visible}
+.hist text{font:400 9.5px/1 var(--mono);fill:var(--ink-2)}
+.more{border:0;background:none;padding:7px 2px;cursor:pointer;font-size:13px;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{border-top:1px solid var(--rule)}
+.rows li:last-child{border-bottom:1px solid var(--rule)}
+.rows button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;border:0;background:none;text-align:left;padding:6px 2px 5px;cursor:pointer}
+.rows button:hover{background:#EEF1ED}
+.rows .k{font-size:11.5px;color:var(--ink-3);grid-column:1/-1;font-weight:550;letter-spacing:.02em}
+.rows .t{font-weight:600;font-size:14.5px;font-stretch:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.rows .v{font:500 12.5px/1.5 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.rows .u{grid-column:1/-1;font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-1px}
+.sbar{display:flex;height:12px;border-radius:2px;overflow:hidden;margin:8px 0 4px;box-shadow:inset 0 0 0 1px rgba(20,32,43,.15)}
+.sbar i{display:block;height:100%}
+.who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 11px;align-items:center;margin:12px 0 2px}
+.who .sw{width:8px;align-self:stretch;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(20,32,43,.15)}
+.who .nm{font-family:var(--display);font-size:23px;font-weight:700;font-stretch:84%;line-height:1.05}
+.sub.today{margin:6px 0 0}
+.sub.eci{color:var(--ink-3);margin:-2px 0 4px}
+.sub.today a{color:var(--ink-2);text-underline-offset:3px}
+.who .pt{font-size:13.5px;color:var(--ink-2);margin-top:2px}
+.note{font-size:12.5px;color:var(--ink-2);border-left:2px solid var(--ink);padding:1px 0 1px 9px;margin:9px 0 0}
+.note .chip{margin:0 4px 0 1px;vertical-align:-1px}
+.note b{color:var(--ink);font-weight:600}
+.facts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px;margin:13px 0 2px}
+.facts div{border-top:1px solid var(--ink);padding-top:5px}
+.facts b{display:block;font-family:var(--display);font-stretch:82%;font-weight:700;font-size:21px;line-height:1;font-variant-numeric:tabular-nums}
+.facts span{display:block;font-size:11.5px;color:var(--ink-2);margin-top:3px;line-height:1.2}
+.cand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:6px 0 7px;border-top:1px solid var(--rule)}
+.cand .n{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cand .pty{grid-column:1/-1;font-size:12px;line-height:1.25;color:var(--ink-2);margin:-1px 0 3px}
+.cand .pty b{font-weight:600;color:var(--ink)}
+.cand .v{font:500 12.5px/1.5 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);text-align:right}
+.cand .bar{grid-column:1/-1;height:7px;background:#ECEFEA;border-radius:1.5px;overflow:hidden}
+.cand .bar i{display:block;height:100%;border-radius:1.5px}
+.hypl{display:block;margin:9px 0 0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.kicker{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 8px;font-size:14px;font-weight:650;font-stretch:108%;letter-spacing:.13em;text-transform:uppercase}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opt{appearance:none;min-width:0;min-height:44px;font:inherit;color:inherit;text-align:left;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px 8px 9px;cursor:pointer;display:flex;flex-direction:column}
+.opt svg{display:block;width:100%;aspect-ratio:92/56;margin-bottom:4px}
+.opt svg.pale{filter:grayscale(1);opacity:.28}
+.opt b{font-weight:650;font-stretch:92%;font-size:14.5px;line-height:1.12}
+.opt>span{margin-top:4px;font-size:14px;line-height:1.15;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.opt.off{border-style:dashed}
+.why-pane{margin:10px 0 0;padding:9px 10px;background:var(--paper);border-left:3px solid var(--ink)}
+.why-pane p{margin:0;font-size:14px;line-height:1.35}
+
+details.fold{border-top:1px solid var(--rule)}
+details.fold:last-of-type{border-bottom:1px solid var(--rule)}
+details.fold>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;font-size:15px;font-weight:600}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"+";font:400 20px var(--mono);color:var(--ink-2);flex:none}
+details.fold[open]>summary::after{content:"−"}
+details.fold p,details.fold li{font-size:14px;line-height:1.35}
+.why-pane details.fold{margin-top:6px}
+.why-pane details.fold>summary{min-height:44px;font-size:14px}
+.segs{list-style:none;margin:10px 0 0;padding:0}
+.segs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:6px 0 7px;border-top:1px solid var(--rule)}
+.segs li:last-child{border-bottom:1px solid var(--rule)}
+.segs .t{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.segs .t i{font:400 11px var(--mono);font-style:normal;color:var(--ink-3);margin-right:6px}
+.segs .v{font:500 12.5px/1.5 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);text-align:right}
+.segs .u{grid-column:1/-1;font-size:12px;line-height:1.25;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.segs .u b{font-weight:600;color:var(--ink)}
+.segs .bar{grid-column:1/-1;display:flex;height:7px;background:#ECEFEA;border-radius:1.5px;overflow:hidden;margin-top:3px}
+.segs .bar i{display:block;height:100%}
+.lim.one{margin:10px 0 0;padding-left:16px;font-size:11.8px;line-height:1.35;color:var(--ink-2)}
+.read{margin-top:auto;border-top:1px solid var(--ink);padding:9px 18px 9px;font-size:11.8px;line-height:1.3;color:var(--ink-2);background:var(--sheet)}
+.read h3{margin:0 0 4px;color:var(--ink);font-size:10.5px}
+.read h3 button{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:default}
+.read p{margin:0 0 4px}
+.read b{color:var(--ink);font-weight:650}
+.read details{margin-top:3px}
+.read summary{cursor:pointer;color:var(--ink);font-weight:600}
+.read ul.credits{margin:2px 0 6px;padding-left:16px}
+.read ul.credits li{margin:0 0 3px}
+.read p.credits{margin:8px 0 2px}
+.read .disclaimer{color:var(--ink-3)}
+.read ol{margin:6px 0 0;padding-left:18px;max-height:150px;overflow:auto}
+.err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;font-size:15px}
+
+@media (max-width:860px){
+  html,body{height:auto}
+  .app{display:block;height:auto}
+  .stage{height:auto;aspect-ratio:.8}
+  .masthead{left:16px;top:14px;width:200px}
+  h1{font-size:46px} h1 small{font-size:10.5px;margin-bottom:6px}
+  .deck,.why{display:none} .deck-m{display:block!important}
+  #why-bill{display:block;max-width:none;margin:0;padding:8px 18px 0;font-size:12.5px;background:none}   /* the bill paragraph shows on phones too; the script moves it under the deck line */
+  .modes{left:16px;bottom:16px} .scale{display:none} .key{display:none!important}
+  .soi-m{display:block;margin:0;padding:10px 18px 0;font-size:14px;line-height:1.3;color:var(--ink-2)}
+  .seg button{padding:5px 9px 4px;font-size:12.5px}
+  .rail{border-left:0;border-top:1px solid var(--ink)}
+  .scroll{overflow:visible}
+  /* phones (row 286): page text 14 px or more; every control a 44 px thumb target */
+  .sub,.sub.noline,.tally .f,.tally .d,.tally-h,.rows .v,.rows .u,.rows .k,.house-cap,.note,.cand .n,.cand .pty,.cand .v,.who .pt,.facts span,.read,#why-bill,.more,.menu button,.menu button .r,.menu .gh,.menu .gh i,.menu button .l em,.hits,.hits button,.loc .edge,.crumb .pn em,h1 small,.segs .t,.segs .u,.segs .v,.lim.one,.segs .t i,.hypl,details.fold>summary,details.fold p,details.fold li{font-size:14px}
+  .lim.one a{display:inline-flex;align-items:center;min-height:44px}
+  h3,.read h3{font-size:14px;letter-spacing:.1em}
+  .crumb{font-size:14px;letter-spacing:.08em;gap:0 8px;align-items:center}
+  .crumb .mb i{font-size:13px}
+  .crumb button,.crumb .mb{min-height:44px;display:inline-flex;align-items:center}
+  .crumb .pn button{width:44px;height:44px;font-size:18px}
+  .seg button{min-height:44px;padding:0 12px;font-size:14px}
+  .zoomer button{width:44px;height:44px;font-size:20px}
+  .find input{min-height:46px;font-size:16px}
+  .tally button,.rows button,.menu button,.hits button,.more{min-height:44px}
+  .read{font-size:14px;line-height:1.38}
+  .read h3{margin:0}
+  .read h3 button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;cursor:pointer}
+  .read h3 button::after{content:"+";font-size:20px;letter-spacing:0}
+  .read h3 button[aria-expanded="true"]::after{content:"−"}
+  .read h3 button[aria-expanded="false"]~*,.read:has(#read-t[aria-expanded="false"]) #read-body{display:none}
+  .read summary{min-height:44px;display:flex;align-items:center}
+  .read a{display:inline-block;padding:10px 0}
+  .tick{display:none}
+  #why-bill a{display:inline-block;padding:13px 11px;margin:-13px -11px}
+  .crumb button,.crumb .mb{min-width:44px;justify-content:center}
+  #panel .sub a,#why-draw a,#why-draw summary{display:inline-block;padding:14px 0;margin:-10px 0}
+  .rows .t span,.crumb .mb i,.zoomed h1 small,h1 small{font-size:14px!important}
+  #house text{font-size:14px!important} #house-t1{font-size:14px} #house text.maj{display:none}   /* the caption names seat 272 */
+  .tally-h{gap:18px} .tally-h span:last-child{width:auto}
+  /* map labels: 14 px; on India only the States with 25 seats or more keep a name, the rest are named on tap and in search */
+  .lbl-state{font-size:14px!important;letter-spacing:.04em}
+  .lbl-state.lbl-minor{display:none}
+  .lbl-seat{font-size:14px} .lbl-seat.sel{font-size:16px}
+  .lbl-water,.lbl-water.big{font-size:14px}
+  .zoomed .masthead{display:none}
+  .tip{font-size:14px;max-width:280px}
+  /* a chosen State or seat: its card comes first under the map; the search box sits over the top of the map; the subtitle and the bill paragraph follow the card */
+  .chosen #panel{order:-1}
+  .chosen:has(#panel .opts) .stage{height:100vw;max-height:400px;aspect-ratio:auto}
+  .chosen .rail > .soi-m{order:-2}
+  .chosen .masthead{display:none}
+  .chosen .find{position:absolute;left:8px;right:8px;top:calc(-125vw + 8px);padding:0;border:0;z-index:7}
+  .chosen .find input{box-shadow:0 1px 5px rgba(20,32,43,.16)}
+  .chosen .find .hits{left:0;right:0;top:52px;max-height:min(70vh,112vw)}
+  .chosen .deck-m{border-top:1px solid var(--rule);margin-top:14px!important}
+  .chosen #why-bill{padding-bottom:16px}
+  .chosen #panel .crumb{padding-top:6px}
+  .crumb .cg{display:inline-flex;align-items:center;max-width:100%}
+  .crumb .cg>button:first-child,.crumb .cg>b{white-space:normal;text-align:left;justify-content:flex-start}
+  .crumb .mb.ar{justify-content:flex-start;padding-left:7px;margin-right:-24px}
+  .crumb .pn{gap:6px}
+  .crumb .pn em{min-width:0;padding:0 4px;white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.still *{transition:none!important;animation:none!important}
+
+.masthead{width:340px;background:color-mix(in srgb,var(--paper,#F2F3EF) 96%,transparent);padding:14px 18px 12px;margin:-12px 0 0 -12px;border-radius:8px;box-shadow:0 1px 0 rgba(20,32,43,.06),0 6px 24px rgba(20,32,43,.08)}
+.deck{max-width:none;font-size:17px;line-height:1.3;color:var(--ink)}
+.feat{margin:12px 0 0 2px;padding-top:10px;border-top:2px solid var(--ink)}
+.feat-k{margin:0;font-family:var(--display);font-stretch:85%;font-weight:750;font-size:22px;line-height:1.05}
+.feat-d{margin:6px 0 0;font-size:15px;line-height:1.38;color:var(--ink)}
+#why-draw{margin:9px 0 0;max-width:none;font-size:15px;color:var(--ink)}
+#why-draw a{font-weight:650}
+#why-draw details.lv summary{display:inline-block;text-decoration:none;background:var(--ink);color:#fff;font-weight:650;font-size:15px;padding:9px 16px;border-radius:7px;line-height:1.2}
+#why-draw details.lv summary:hover{background:#000}
+#why-draw details.lv summary::after{content:" ↓"}#why-draw details.lv[open] summary::after{content:" ↑"}
+#why-draw details.lv div{font-size:14px}
+#why-bill{max-width:none;margin:12px 0 0 2px;padding:9px 0 0;background:none;border-top:1px solid var(--rule);font-size:13px;line-height:1.38;color:var(--ink-2);border-radius:0}
+#why-bill p{margin:0}
+#why-bill details.billmore{margin-top:4px}
+#why-bill details.billmore summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:13px;color:var(--ink)}
+#why-bill details.billmore p{margin-top:5px}
+.zoomed .masthead{margin:0;padding:9px 14px 8px 12px;width:auto}
+.zoomed .feat,.zoomed #why-bill{display:none}
+@media (max-width:860px){
+  .masthead{width:auto;background:none;box-shadow:none;padding:0;margin:0}
+  #feat{display:block;margin:0;padding:14px 18px 2px;border-top:0}
+  #feat .why{display:block}
+  .feat-k{font-size:21px} .feat-d{font-size:16px}
+  #why-draw details.lv summary{display:block;text-align:center;padding:13px 16px;margin:0;font-size:16px}
+  #why-bill{margin:12px 18px 4px;padding:10px 0 0;font-size:14px}
+  #why-bill details.billmore summary{font-size:14px;display:inline-flex;align-items:center;min-height:44px;padding:0;margin:-4px 0 -6px}
+  .chosen #feat{display:none}
+}
+
+@media (min-width:861px){
+  .masthead{width:300px;background:none;box-shadow:none;padding:0;margin:0}
+  .deck{max-width:268px}
+  .rail>#feat{margin:0;padding:12px 22px 12px;border-top:0;border-bottom:1px solid var(--ink);flex:none}
+  .rail>#feat .feat-k{font-size:21px}
+  .rail>#feat .feat-d{margin-top:4px;font-size:14px;line-height:1.32}
+  .rail>#feat #why-draw{margin-top:8px}
+  .rail>#feat #why-draw details.lv summary{padding:7px 14px;font-size:14px}
+  body:not(.chosen) #panel>svg:first-of-type{display:block;width:76%;margin:0 auto}
+  .chosen .rail>#feat{display:none}
+  #read-body>#why-bill{margin:0 0 8px;padding:0;border-top:0;font-size:13px}
+  .zoomed .masthead{background:var(--sheet);padding:9px 14px 8px 12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="stage" id="stage">
+    <svg id="map" role="img" aria-label="Map of India's 543 Lok Sabha seats">
+      <defs>
+        <radialGradient id="fade-g"><stop offset="0" stop-color="#000"/><stop offset=".12" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>
+        <mask id="sea-fade" maskUnits="userSpaceOnUse" x="-4000" y="-4000" width="12000" height="12000"><rect x="-4000" y="-4000" width="12000" height="12000" fill="#fff"/></mask>
+        <filter id="lift" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow id="lift-sh" dx="0" dy="3" stdDeviation="4" flood-color="#14202B" flood-opacity=".42"/></filter>
+      </defs>
+      <g id="g-grat"></g>
+      <g id="view">
+        <g mask="url(#sea-fade)"><path class="sea s5" id="sea5"/><path class="sea s4" id="sea4"/><path class="sea s3" id="sea3"/><path class="sea s2" id="sea2"/><path class="sea" id="sea1"/></g>
+        <path class="land" id="land"/>
+        <g id="g-seats"></g>
+        <path class="stateline" id="statelines"/>
+        <path class="border" id="border"/>
+        <path class="coast" id="coast"/>
+        <path class="lift" id="hl-lift"/><path class="hl-halo" id="hl-halo"/><path class="hl" id="hl-hover"/><path class="hl sel" id="hl-sel"/>
+      </g>
+      <g id="g-ticks"></g>
+      <g id="g-labels"></g>
+    </svg>
+    <header class="masthead">
+      <h1><small>Lok Sabha, seat by seat</small><span id="pname"></span></h1><script>document.getElementById("pname").textContent = document.title;</script>
+      <p class="deck">Every seat in India's lower house, who won it in 2024 and by how much.</p>
+      <div class="feat" id="feat">
+        <p class="feat-k">Same votes, different lines</p>
+        <p class="feat-d">One election, one set of votes. Move the lines between seats and the count of seats changes.</p>
+        <div class="why" id="why-draw" hidden></div>
+      </div>
+      <div class="why" id="why-bill"><p>On 3 December 2026 Parliament passed two bills on the number of Lok Sabha seats (<a href="https://prsindia.org/billtrack/the-delimitation-second-bill-2026" target="_blank" rel="noopener">PRS</a>). This map shows the 2024 general election result.</p>
+        <details class="billmore"><summary>More on the bills</summary><p>As introduced, the bills provide for fifty per cent more seats for each State and Union territory; PRS's table adds up to 824. Each bill takes effect on a date the Government notifies. Both Houses passed the bills by 3 December 2026; on 9 December 2026, PRS's pages for both bills showed no assent and no notice of the date they come into force.</p></details></div>
+    </header>
+    <div class="modes">
+      <div class="ramp" id="ramp"><div class="cap" id="ramp-cap"></div><div class="bar" id="ramp-bar"></div><div class="ends"><span id="ramp-lo"></span><span id="ramp-mid"></span><span id="ramp-hi"></span></div></div>
+      <div class="key" id="key"></div>
+      <div class="seg" role="group" aria-label="Colour the map by">
+        <button type="button" data-mode="party" aria-pressed="true">Party</button>
+        <button type="button" data-mode="margin" aria-pressed="false">Margin</button>
+        <button type="button" data-mode="turnout" aria-pressed="false">Turnout</button>
+        <button type="button" data-mode="electors" aria-pressed="false">Electors</button>
+      </div>
+    </div>
+    <div class="scale" id="scale"><div><i id="scale-bar"></i><span id="scale-txt"></span></div><span class="proj">Lambert conformal conic</span><span class="soi">Outline of India and State lines: Survey of India, Government of India.</span><span class="ind">This page is independent work; it is not from the Election Commission of India, the Delimitation Commission or any government body.</span><span class="ind">Seat shapes: Shijith P K, <a href="https://github.com/shijithpk/2024_maps_supplement" target="_blank" rel="noopener">2024_maps_supplement</a>, built on <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet India community shapes</a> (<a href="https://creativecommons.org/licenses/by/2.5/in/" target="_blank" rel="noopener">CC BY 2.5 India</a>); approximate.</span></div>
+    <div class="zoomer"><button type="button" id="z-in" aria-label="Zoom in">+</button><button type="button" id="z-out" aria-label="Zoom out">−</button></div>
+    <div class="loc" id="loc" aria-hidden="true"></div>
+    <div class="tip" id="tip"></div>
+    <div class="err" id="err"></div>
+  </main>
+  <aside class="rail">
+    <p class="soi-m">Outline of India and State lines: Survey of India, Government of India. This page is independent work; it is not from the Election Commission of India, the Delimitation Commission or any government body.<br>Seat shapes: Shijith P K, <a href="https://github.com/shijithpk/2024_maps_supplement" target="_blank" rel="noopener">2024_maps_supplement</a>, built on <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet India community shapes</a> (<a href="https://creativecommons.org/licenses/by/2.5/in/" target="_blank" rel="noopener">CC BY 2.5 India</a>); approximate.</p>
+    <p class="deck-m" style="display:none;margin:0;padding:14px 18px 0;font-size:15.5px;line-height:1.28;font-weight:450">Every seat in India's lower house, who won it in 2024 and by how much.</p>
+    <div class="find">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Find a State, a seat or a 2024 winner" aria-label="Find a State, a seat or a 2024 winner" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
+      <kbd aria-hidden="true">/</kbd>
+      <div class="hits" id="hits" role="listbox" aria-label="Places that match"></div>
+    </div>
+    <div class="menu" id="menu" role="listbox" aria-label="Places at this level"></div>
+    <div class="scroll" id="panel"></div>
+    <div class="morecue" id="morecue" hidden>More below ↓</div>
+    <section class="read" id="read">
+      <h3><button type="button" id="read-t" aria-expanded="true" aria-controls="read-body">How to read this</button></h3>
+      <div id="read-body"><p id="read-lead"></p>
+      <details><summary>The map, its sources and its checks</summary>
+        <p style="margin-top:6px">City seats are drawn from about forty points each, so their edges are rough close up. The outline of India and the State lines are the Survey of India's. In 27 small parts (47 km<sup>2</sup> in all) the Survey of India's file names no single State; there the line shown is the seat file's. A district here is a group of assembly segments, as the Delimitation Order, 2008 lists them. Seat shapes come from community data and are approximate; each was fitted to its State's Survey of India boundary, and land of a State that no seat shape covered was given to a neighbouring seat of the same State. Surat had one candidate and no poll. State names follow the Survey of India's State layer.</p>
+        <p class="credits"><b>Sources</b></p>
+        <ul class="credits">
+          <li>Election results: Source: <a href="https://www.eci.gov.in/general-election-to-loksabha-2024-statistical-reports" target="_blank" rel="noopener">Election Commission of India</a>, General Election 2024 statistical reports 2(A), 4, 15, 33 and 34.</li>
+          <li>Outline of India and State boundaries: Source: <a href="https://surveyofindia.gov.in/pages/outline-maps-of-india" target="_blank" rel="noopener">Survey of India, Government of India</a>.</li>
+          <li>Winners' names: Election Commission of India, report 4. For today's member, each seat links to the members list on <a href="https://sansad.in/ls/members" target="_blank" rel="noopener">Digital Sansad</a> (Lok Sabha Secretariat); no data is taken from it.</li>
+          <li>Party names: Election Commission of India, list of political parties (report 3).</li>
+          <li>Districts: Election Commission of India, Delimitation of Parliamentary and Assembly Constituencies Order, 2008 (segment lists by district).</li>
+          <li>Seat shapes: <a href="https://github.com/shijithpk/2024_maps_supplement" target="_blank" rel="noopener">Shijith P K, 2024_maps_supplement</a> (The Unlicense), built on <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet</a> shapes. Twelve assembly segments in six pairs of seats were moved to the seat the Election Commission lists them under (its 2024 report 34 and its Delimitation Order, 2008), using DataMeet's segment shapes.</li>
+          <li>Assembly segment shapes (the drawn maps): <a href="https://github.com/datameet/maps/tree/master/assembly-constituencies" target="_blank" rel="noopener">DataMeet India community</a> (Creative Commons Attribution 2.5 India).</li>
+          <li>The seat-count bills (the views drawn with the seat counts in PRS's table): <a href="https://prsindia.org/billtrack/the-delimitation-second-bill-2026" target="_blank" rel="noopener">PRS Legislative Research</a>; <a href="https://egazette.gov.in/WriteReadData/2026/278320.pdf" target="_blank" rel="noopener">Gazette of India, Extraordinary, 30 November 2026</a>.</li>
+        </ul>
+        <p class="disclaimer">Compiled from the public sources above. We checked the figures against them, but we cannot promise they are free of error; the sources are the authority. The drawn maps show what the 2024 votes give under stated rules: hypothetical, not a prediction, not a proposal.</p>
+        <p id="checks-cap"></p><ol id="checks"></ol>
+      </details></div>
+    </section>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+(async function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const nf = new Intl.NumberFormat("en-IN");
+const fmt = n => n == null ? "–" : nf.format(n);
+const pct = (n, d=1) => n == null ? "–" : n.toFixed(d) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tc = s => String(s).toLowerCase().replace(/(^|[\s.(\-/])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\s+/g, " ").trim();
+const hashTokens = () => location.hash.replace(/^#/, "").split("-").filter(Boolean);
+const STILL = hashTokens().includes("still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (STILL) document.documentElement.classList.add("still");
+
+let topo, seats, meta;
+try {
+  [topo, seats, meta] = await Promise.all(["india.topo.json", "seats.json", "meta.json"].map(u => fetch(u).then(r => { if(!r.ok) throw new Error(u + " " + r.status); return r.json(); })));
+} catch (e) {
+  const el = $("#err"); el.style.display = "flex"; el.textContent = "The map data did not load (" + e.message + "). Reload the page to try again."; return;
+}
+
+/* ---------- data */
+const P = new Map(meta.parties.map(p => [p.key, p]));
+meta.states.forEach(s => { s.label = s.name.replace(" and ", " & ").replace("Dadra & Nagar Haveli & Daman & Diu", "DNH & DD"); });
+const ST = new Map(meta.states.map(s => [s.code, s]));
+const byId = new Map(seats.map(s => [s.id, s]));
+seats.forEach(s => {
+  s.state = ST.get(s.st).name; s.title = tc(s.name);
+  s.p24 = P.get(s.y24.party);   // the party that won the seat in 2024 (Election Commission); the page holds no data on today's members
+  s.win = tc(s.y24.winner);     // the report prints names in capitals
+});
+const GREY = "#9A9CA1", NOPOLL = "#D3DBE2";   /* the one seat with no poll, on the turnout map: a flat tone named in the text; no hatching anywhere */
+const tint = (c, t) => d3.interpolateLab("#F4F6F3", c)(t);
+const TURN = d3.scaleLinear().domain([45, 65, 85]).range(["#EEF3F1", "#57A6A1", "#0C3F52"]).clamp(true).interpolate(d3.interpolateLab);
+const ELEC = d3.scaleLinear().domain([1.3e6, 1.82e6, 2.35e6]).range(["#17786C", "#ECEADB", "#6A2A7E"]).clamp(true).interpolate(d3.interpolateLab);
+// On the all-India view the six largest parties keep a colour each and every other party shares one tone.
+// The rule is by seat count alone, the same for every party; a chosen State, seat or party shows every colour.
+const OTHER = "#C4BCAD", OTHER_DEEP = "#8C8577";
+const BIG = new Set(meta.parties.filter(p => p.key !== "IND").slice(0, 6).map(p => p.key));
+const few = () => !state.allHues && !state.st && !state.seat;
+const pcol = (p, deep) => !p ? GREY : few() && !BIG.has(p.key) && state.party !== p.key ? (deep ? OTHER_DEEP : OTHER) : p.colour;
+const pale = c => d3.interpolateLab("#F4F6F3", c)(0.42);
+const MODES = {
+  party:   s => pcol(s.p24),
+  margin:  s => s.unopposed ? pcol(s.p24, true) : tint(pcol(s.p24, true), 0.16 + 0.84 * Math.sqrt(Math.min(s.margin_pct, 40) / 40)),
+  turnout: s => s.unopposed ? NOPOLL : TURN(s.turnout),
+  electors:s => ELEC(s.electors)
+};
+const state = { mode: "party", st: null, seat: null, party: null, hover: null, showAll: false, allHues: false };
+
+/* ---------- geometry */
+const fc = topojson.feature(topo, topo.objects.seats);
+fc.features.forEach(f => { f.seat = byId.get(f.properties.id); f.seat.f = f; });
+const outline = topojson.feature(topo, topo.objects.outline);
+// Split the outline: the main ring is cut at the two points where the land border meets the sea (meta.coast_ends, approximate).
+// The arc through the southern tip is coast; so is every island ring. Only the coast gets the water treatment.
+const rings = []; (outline.features || [outline]).forEach(o => { const g = o.geometry || o; (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).forEach(poly => rings.push(poly[0])); });
+const mainRing = d3.greatest(rings, r => Math.abs(d3.polygonArea(r)));
+const nearest = p => d3.leastIndex(mainRing, q => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2);
+const cutA = nearest(meta.coast_ends[0]), cutB = nearest(meta.coast_ends[1]), south = d3.leastIndex(mainRing, q => q[1]);
+const arc = (i, j) => i <= j ? mainRing.slice(i, j + 1) : mainRing.slice(i).concat(mainRing.slice(1, j + 1));
+const arcAB = arc(cutA, cutB), arcBA = arc(cutB, cutA), southInAB = cutA <= cutB ? (south >= cutA && south <= cutB) : (south >= cutA || south <= cutB);
+const coastGeom = { type: "MultiLineString", coordinates: [southInAB ? arcAB : arcBA].concat(rings.filter(r => r !== mainRing)) };
+const borderGeom = { type: "LineString", coordinates: southInAB ? arcBA : arcAB };
+const geomOf = new Map(topo.objects.seats.geometries.map(g => [g.properties.id, g]));
+const stateMesh = topojson.mesh(topo, topo.objects.seats, (a, b) => a !== b && a.properties.id.split("_")[0] !== b.properties.id.split("_")[0]);
+const stateShape = new Map(meta.states.map(s => [s.code, topojson.merge(topo, topo.objects.seats.geometries.filter(g => g.properties.id.startsWith(s.code + "_")))]));
+
+const svg = d3.select("#map"), view = d3.select("#view");
+let W = 0, H = 0, proj, path, baseK = 1, T = d3.zoomIdentity;
+const seatSel = d3.select("#g-seats").selectAll("path").data(fc.features, f => f.properties.id).join("path")
+  .attr("class", "seat").attr("id", f => "s-" + f.properties.id);
+
+// Fit India at the default view so no shape sits under the intro, the legend, the controls or the credit lines:
+// start from the whole stage, and while India's outline meets one of those boxes, move the side of the fit box
+// that keeps India largest past that box.
+let clearUI = null;
+function clearFit(wide){
+  const s = $("#stage").getBoundingClientRect(), g = 12;
+  if (!document.body.classList.contains("zoomed") || !clearUI) {
+    const qs = [".masthead", ".modes .seg", ".modes .key", ".modes .ramp", ".zoomer", ".scale > *"];
+    clearUI = qs.flatMap(q => [...document.querySelectorAll(q)]).filter(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })
+      .map(e => { const r = e.getBoundingClientRect(); return [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]; })
+      .filter(r => r[2] > 0 && r[3] > 0 && r[0] < W && r[1] < H);
+  }
+  const P = b => d3.geoIdentity().reflectY(true).fitExtent(b, outline);
+  const polys = (outline.type === "FeatureCollection" ? outline.features.map(f => f.geometry) : [outline.type === "Feature" ? outline.geometry : outline])
+    .flatMap(g => !g ? [] : g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : g.type === "GeometryCollection" ? g.geometries.flatMap(h => h.type === "Polygon" ? [h.coordinates] : h.type === "MultiPolygon" ? h.coordinates : []) : []);
+  const meets = (p, r) => { for (const poly of polys) { const ring = poly[0].map(p), x0 = Math.min(...ring.map(q => q[0])), x1 = Math.max(...ring.map(q => q[0])), y0 = Math.min(...ring.map(q => q[1])), y1 = Math.max(...ring.map(q => q[1]));
+      if (x1 < r[0] || x0 > r[2] || y1 < r[1] || y0 > r[3]) continue;
+      if (ring.some(q => q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3])) return true;
+      for (let x = r[0]; x <= r[2]; x += 4) for (let y = r[1]; y <= r[3]; y += 4) if (d3.polygonContains(ring, [x, y])) return true; } return false; };
+  let b = [[8, wide ? 16 : 8], [W - 8, H - 8]], p = P(b);
+  for (let n = 0; n < 30; n++) {
+    const r = clearUI.find(r => meets(p, r)); if (!r) break;
+    const cx = (b[0][0] + b[1][0]) / 2, cy = (b[0][1] + b[1][1]) / 2, c = [];
+    if (r[0] < cx) c.push([[Math.max(b[0][0], r[2] + g), b[0][1]], b[1]]);
+    if (r[2] > cx) c.push([b[0], [Math.min(b[1][0], r[0] - g), b[1][1]]]);
+    if (r[1] < cy) c.push([[b[0][0], Math.max(b[0][1], r[3] + g)], b[1]]);
+    if (r[3] > cy) c.push([b[0], [b[1][0], Math.min(b[1][1], r[1] - g)]]);
+    const ok = c.filter(q => q[1][0] - q[0][0] > 40 && q[1][1] - q[0][1] > 40); if (!ok.length) break;
+    b = ok.map(q => [q, P(q).scale()]).sort((u, v) => v[1] - u[1])[0][0]; p = P(b);
+  }
+  return p;
+}
+function layout(){
+  const r = $("#stage").getBoundingClientRect(); W = r.width; H = r.height;
+  svg.attr("viewBox", [0, 0, W, H]);
+  const wide = W > 700;
+  proj = clearFit(wide);
+  path = d3.geoPath(proj);
+  baseK = proj.scale();                       // screen px per metre at zoom 1
+  $("#land").setAttribute("d", path(outline));
+  const cd = path(coastGeom);
+  $("#coast").setAttribute("d", cd); ["#sea1", "#sea2", "#sea3", "#sea4", "#sea5"].forEach(q => $(q).setAttribute("d", path({ type: "LineString", coordinates: coastGeom.coordinates[0] })));
+  $("#border").setAttribute("d", path(borderGeom));
+  const c0 = coastGeom.coordinates[0];             // the sea tints fade out where the coast meets the land border
+  d3.select("#sea-fade").selectAll("circle").data([c0[0], c0[c0.length - 1]].map(p => proj(p))).join("circle").attr("cx", d => d[0]).attr("cy", d => d[1]).attr("r", 150).attr("fill", "url(#fade-g)");
+  meta.water.forEach(w => { w.s = proj(w.p); });
+  seatSel.attr("d", path);
+  $("#statelines").setAttribute("d", path(stateMesh));
+  fc.features.forEach(f => { f.c = path.centroid(f); f.b = path.bounds(f); });
+  stateShape.forEach((g, code) => { const s = ST.get(code); s.b = path.bounds(g); s.c = stateCentre(g); });
+  drawGraticule(); zoom.extent([[0, 0], [W, H]]).translateExtent([[-W * .4, -H * .4], [W * 1.4, H * 1.4]]);
+}
+function stateCentre(g){                       // centroid of the largest piece: labels sit on the mainland
+  let best = null, area = -1;
+  (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).forEach(poly => {
+    const a = path.area({type: "Polygon", coordinates: poly}); if (a > area) { area = a; best = poly; }
+  });
+  return path.centroid({type: "Polygon", coordinates: best});
+}
+const line = d3.line();
+function drawGraticule(){
+  const g = d3.select("#g-grat"); g.selectAll("*").remove();
+  meta.graticule.forEach(l => { l.s = l.pts.map(p => proj(p)); });
+  g.selectAll("path").data(meta.graticule).join("path").attr("class", "grat").attr("d", l => line(l.s));
+}
+function drawTicks(){
+  const ticks = [];
+  meta.graticule.forEach(l => {
+    const pts = l.s.map(p => T.apply(p));
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      if (l.k === "lat" && (a[0] - (W - 5)) * (b[0] - (W - 5)) <= 0 && a[0] !== b[0]) {      // crosses the right edge
+        const y = a[1] + (b[1] - a[1]) * ((W - 5) - a[0]) / (b[0] - a[0]);
+        if (y > 14 && y < H - 86) ticks.push({x: W - 7, y: y - 4, t: l.deg + "°N", a: "end"});
+      }
+      if (l.k === "lon" && (a[1] - 12) * (b[1] - 12) <= 0 && a[1] !== b[1]) {                // crosses the top edge
+        const x = a[0] + (b[0] - a[0]) * (12 - a[1]) / (b[1] - a[1]);
+        if (x > (T.k > 1.12 ? 190 : W > 700 ? 340 : 20) && x < W - 44) ticks.push({x: x + 4, y: 13, t: l.deg + "°E", a: "start"});
+      }
+    }
+  });
+  d3.select("#g-ticks").selectAll("text").data(ticks).join("text").attr("class", "tick").attr("x", d => d.x).attr("y", d => d.y).attr("text-anchor", d => d.a).text(d => d.t);
+}
+
+/* ---------- zoom */
+const KMAX = 240;
+const zoom = d3.zoom().scaleExtent([1, KMAX]).on("zoom", e => {
+  T = e.transform; view.attr("transform", T); d3.select("#g-grat").attr("transform", T); onZoom();
+});
+/* touch (row 286): one finger scrolls the page and taps; two fingers pinch and move the map */
+zoom.filter(e => e.type === "touchstart" ? e.touches.length >= 2 : (!e.ctrlKey || e.type === "wheel") && !e.button);
+svg.call(zoom).on("dblclick.zoom", null).style("touch-action", "pan-y");
+function fit(b, pad, dur){
+  const [[x0, y0], [x1, y1]] = b, wide = W > 700;
+  const left = wide ? 40 : 8, top = wide ? 30 : state.st ? 62 : 100, right = wide ? 40 : 8, bottom = wide ? 40 : 70;   /* phones: the map fills the width; once a State is open the title box hides and the search box sits at the top */
+  const k = Math.min(KMAX, Math.max(1, Math.min((W - left - right) / (x1 - x0), (H - top - bottom) / (y1 - y0)) * (pad || 0.9)));
+  const t = d3.zoomIdentity.translate(left + (W - left - right) / 2 - k * (x0 + x1) / 2, top + (H - top - bottom) / 2 - k * (y0 + y1) / 2).scale(k);
+  (STILL || dur === 0 ? svg : svg.transition().duration(dur || 850).ease(d3.easeCubicInOut)).call(zoom.transform, t);
+}
+const home = dur => (STILL || dur === 0 ? svg : svg.transition().duration(dur || 850).ease(d3.easeCubicInOut)).call(zoom.transform, d3.zoomIdentity);
+$("#z-in").onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1.7);
+$("#z-out").onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.7);
+
+function onZoom(){
+  document.body.classList.toggle("zoomed", T.k > 1.12);
+  drawTicks(); drawLabels(); drawKey();
+  const sh = $("#lift-sh"); sh.setAttribute("dy", 3.2 / T.k); sh.setAttribute("stdDeviation", 4.2 / T.k);
+  const kmPerPx = 1 / (baseK * T.k) / 1000, nice = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1].find(v => v / kmPerPx <= 120) || 1;
+  $("#scale-bar").style.width = (nice / kmPerPx) + "px"; $("#scale-txt").textContent = nice + " km";
+}
+function drawLabels(){
+  const L = d3.select("#g-labels"), k = T.k, placed = [];
+  const free = (x, y, w, h) => { const r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+    if (placed.some(p => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1])) return false; placed.push(r); return true; };
+  let st = [], se = [];
+  const sel = state.seat ? byId.get(state.seat).f : null;
+  if (sel) { const p = T.apply(sel.c); free(p[0], p[1], sel.seat.title.length * 7.4 + 12, 18); }
+  if (!state.st && k < 2.3) {
+    st = meta.states.slice().sort((a, b) => b.seats - a.seats).filter(s => (s.b[1][0] - s.b[0][0]) * k > 40 && (s.b[1][1] - s.b[0][1]) * k > 20)
+      .filter(s => { const p = T.apply(s.c); return free(p[0], p[1], s.label.length * 6.6 + 10, 13); });
+  } else {
+    const at = f => {                              // where the label goes: the centroid, or for a seat cut by the frame, the middle of what shows
+      const p = T.apply(f.c); if (p[0] > 50 && p[0] < W - 50 && p[1] > 24 && p[1] < H - 24) return p;
+      const a = T.apply(f.b[0]), b = T.apply(f.b[1]); if (b[0] < 0 || a[0] > W || b[1] < 0 || a[1] > H) return null;
+      const q = [(Math.max(a[0], 60) + Math.min(b[0], W - 60)) / 2, (Math.max(a[1], 30) + Math.min(b[1], H - 30)) / 2], raw = proj.invert(T.invert(q));
+      const g = f.geometry, polys = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
+      return polys.some(poly => d3.polygonContains(poly[0], raw)) ? q : null; };
+    fc.features.forEach(f => { f.lp = at(f); });
+    const inView = f => !!f.lp;
+    se = fc.features.filter(f => f !== sel && (!state.st || f.seat.st === state.st || k > 5) && inView(f) && (f.b[1][0] - f.b[0][0]) * k > f.seat.title.length * 5.2 + 4 && (f.b[1][1] - f.b[0][1]) * k > 14)
+      .sort((a, b) => (b.seat.st === state.st) - (a.seat.st === state.st) || (b.b[1][0] - b.b[0][0]) - (a.b[1][0] - a.b[0][0]))
+      .filter(f => { const p = f.lp, hw = f.seat.title.length * 2.9 + 6; return p[0] - hw > 4 && p[0] + hw < W - 4 && free(p[0], p[1], hw * 2, 14); });
+  }
+  L.selectAll("text.lbl-state").data(st, s => s.code).join("text").attr("class", s => "lbl-state" + (s.seats >= 25 ? "" : " lbl-minor"))
+    .attr("transform", s => `translate(${T.apply(s.c)})`).attr("dy", "0.32em").style("font-size", s => s.seats >= 25 ? "11.5px" : s.seats >= 10 ? "9.8px" : "8.4px")
+    .style("font-weight", s => s.seats >= 25 ? 750 : s.seats >= 10 ? 650 : 550).style("fill", s => s.seats >= 10 ? null : "#47535E").text(s => s.label);
+  L.selectAll("text.lbl-sel").data(sel ? [sel] : [], f => f.properties.id).join("text").attr("class", "lbl-seat sel lbl-sel")
+    .attr("transform", f => `translate(${T.apply(f.c)})`).attr("dy", "0.32em").text(f => f.seat.title);
+  const sr = $("#stage").getBoundingClientRect(), ui = [".masthead", ".modes", ".scale"].map(q => { const r = $(q).getBoundingClientRect(); return [r.left - sr.left, r.top - sr.top, r.right - sr.left, r.bottom - sr.top]; });
+  const wl = meta.water.filter(w => (w.tier ? k >= 4.5 : k < 2.3)).map(w => ({ w, p: T.apply(w.s) })).filter(d => d.p[0] > 70 && d.p[0] < W - 70 && d.p[1] > 30 && d.p[1] < H - 30 && !ui.some(r => d.p[0] + 75 > r[0] && d.p[0] - 75 < r[2] && d.p[1] + 12 > r[1] && d.p[1] - 12 < r[3]));   // clear of the title, the key and the scale
+  L.selectAll("text.lbl-water").data(wl, d => d.w.t + d.w.p).join("text").attr("class", d => "lbl-water" + (d.w.tier ? "" : " big"))
+    .attr("transform", d => `translate(${d.p})`).text(d => d.w.t);
+  L.selectAll("text.lbl-seat:not(.lbl-sel)").data(se, f => f.properties.id).join("text").attr("class", "lbl-seat")
+    .attr("transform", f => `translate(${f.lp})`).attr("dy", "0.32em").classed("far", f => state.st && f.seat.st !== state.st).text(f => f.seat.title);
+}
+
+/* ---------- paint */
+function paint(){
+  seatSel.attr("fill", f => { const c = MODES[state.mode](f.seat), d = strength(f.seat);
+      return d === 1 || c.startsWith("url") ? c : state.seat && !state.party && f.seat.st === state.st ? pale(c) : CTX; })
+    .classed("pdim", f => strength(f.seat) < 1 && MODES[state.mode](f.seat).startsWith("url"));
+  d3.selectAll("#house circle").attr("fill", d => houseFill(d))
+    .classed("dim", d => state.party ? partyKey(d) !== state.party : state.st ? d.st !== state.st : false);
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+  const ramp = $("#ramp");
+  const six = few() ? " The six largest parties have a colour each; the others share one tone until you choose a State or a party." : "";
+  $("#read-lead").innerHTML = {
+    party: "<b>Colour</b> is the party that won the seat in 2024, from the Election Commission's results." + six,
+    margin: "<b>Colour</b> is the party that won the seat in 2024. The deeper the colour, the wider the win." + six,
+    turnout: "<b>Colour</b> is turnout in 2024: votes polled as a share of electors. Surat, in pale blue-grey, had no poll.",
+    electors: "<b>Colour</b> is the number of electors on the seat's roll in 2024."
+  }[state.mode] + (state.party ? " Grey seats belong to other parties." : state.seat ? " Pale seats are the rest of the State; grey seats are in other States." : state.st ? " Grey seats are in other States." : "")
+    + (state.seat ? " <b>Votes</b> are the Election Commission's 2024 figures." : state.mode === "margin" || state.mode === "turnout" ? " The figures are the Election Commission's for 2024." : " A large shape is not a large electorate.")
+    + " Outline of India and State lines: Survey of India. Seat shapes: community data (DataMeet), approximate.";
+  drawKey();
+  if (state.mode === "party") ramp.classList.remove("on");
+  else {
+    ramp.classList.add("on");
+    const R = {
+      margin: ["Winning margin in 2024, in points of the valid vote. Deeper colour, wider win.", "linear-gradient(90deg,#E6E8E4,#59616A)", "0", "10", "40+"],
+      turnout: ["Turnout in 2024: votes polled as a share of electors.", `linear-gradient(90deg,${TURN(45)},${TURN(65)},${TURN(85)})`, "45%", "65%", "85%"],
+      electors: ["Electors on each seat's roll in 2024.", `linear-gradient(90deg,${ELEC(1.3e6)},${ELEC(1.82e6)},${ELEC(2.35e6)})`, "13 or fewer", "18 lakh", "23.5 or more"]
+    }[state.mode];
+    $("#ramp-cap").textContent = R[0]; $("#ramp-bar").style.background = R[1];
+    $("#ramp-lo").textContent = R[2]; $("#ramp-mid").textContent = R[3]; $("#ramp-hi").textContent = R[4];
+    $("#ramp-cap").style.maxWidth = "232px";
+  }
+  mark();
+}
+const partyKey = s => s.y24.party;
+// How strongly a seat is drawn: 1 is full colour. A chosen party, seat or State stays full; the rest steps back.
+const strength = s => state.party ? (partyKey(s) === state.party ? 1 : 0.14) : state.seat ? (s.id === state.seat ? 1 : s.st === state.st ? 0.5 : 0.3) : state.st ? (s.st === state.st ? 1 : 0.36) : 1;
+const CTX = "#E2E6E1";                             // every seat outside the current focus
+let keySig = "";
+function drawKey(){                               // parties among the seats now in view, largest first
+  const el = $("#key"); if (!el) return;
+  // In a State view the rail's own tally is the key, so the map needs none.
+  if (state.mode !== "party" || !W || state.st) { el.classList.remove("on"); keySig = ""; return; }
+  const vis = fc.features.filter(f => { const a = T.apply(f.b[0]), b = T.apply(f.b[1]); return b[0] > 0 && a[0] < W && b[1] > 0 && a[1] < H; }).map(f => f.seat);
+  const c = d3.rollups(vis, v => v.length, partyKey).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const ind = c.find(d => d[0] === "IND"), par = c.filter(d => d[0] !== "IND");
+  const six = few();
+  const top = six ? par.filter(d => BIG.has(d[0])) : par.slice(0, 8 - (ind ? 1 : 0)).concat(ind ? [ind] : []);
+  const rest = six ? par.filter(d => !BIG.has(d[0])) : par.slice(top.length - (ind ? 1 : 0));
+  const sig = six + "|" + state.allHues + "|" + c.map(d => d.join(":")).join("|"); if (sig === keySig) return; keySig = sig;
+  const nOth = d3.sum(rest, d => d[1]) + (six && ind ? ind[1] : 0);
+  const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
+  el.innerHTML = `<div class="cap">${vis.length === 543 ? "Parties, all 543 seats" : "Parties, " + vis.length + " seats in view"}</div><ul>` +
+    top.map(([k, n]) => `<li>${chip(P.get(k))}<b>${esc(P.get(k).short)}</b><span>${n}</span></li>`).join("") +
+    (six && nOth ? `<li><i class="chip" style="background:${OTHER}"></i><b>Others</b><span>${nOth}</span></li>` : "") +
+    `</ul>` +
+    (six ? (nOth ? `<div class="rest">Others: ${plural(rest.length, "party", "parties")}${ind ? " and " + plural(ind[1], "independent", "independents") : ""}, named in the list.` : `<div class="rest">`)
+         : (rest.length ? `<div class="rest">and ${rest.length} more ${rest.length === 1 ? "party" : "parties"} with ${d3.sum(rest, d => d[1])} seats, in the list` : `<div class="rest">`)) +
+    `<button type="button" class="hues" id="hues">${state.allHues ? "Show six colours" : "Show every party's colour"}</button></div>`;
+  el.classList.add("on");
+}
+const houseFill = s => pcol(s.p24);
+const otherP = meta.parties.filter(p => !BIG.has(p.key) && p.key !== "IND");
+$("#key").addEventListener("click", e => { if (e.target.closest("#hues")) { state.allHues = !state.allHues; keySig = ""; render(); } });
+function mark(){
+  const g = id => id ? path(byId.get(id).f) : null;
+  const h = state.hover && state.hover !== state.seat ? state.hover : null;
+  $("#hl-hover").setAttribute("d", g(h) || "");
+  $("#hl-sel").setAttribute("d", g(state.seat) || "");
+  $("#hl-halo").setAttribute("d", g(state.seat) || "");
+  const lf = $("#hl-lift"); lf.setAttribute("d", g(state.seat) || ""); if (state.seat) lf.setAttribute("fill", MODES[state.mode](byId.get(state.seat)));
+  d3.selectAll("#house circle").attr("stroke", d => d.id === state.seat || d.id === state.hover ? "#14202B" : null).attr("stroke-width", 1.6);
+}
+
+/* ---------- tooltip */
+const tip = $("#tip");
+function showTip(s, x, y){
+  const p = s.p24;
+  tip.innerHTML = `<b>${esc(s.title)}</b><span style="color:#B9C2C9">${esc(s.state)}</span>` +
+    `<div class="p"><i class="chip" style="background:${p.colour}"></i>${esc(s.win)} · ${esc(p.short)}</div>` +
+    (lastTouch ? `<button type="button" class="open" data-open="${s.id}">Open this seat ›</button>` : "") + `<div class="m">${s.unopposed ? "2024: elected unopposed" : "won in 2024 · " + (state.mode === "turnout" ? "turnout " + pct(s.turnout) : state.mode === "electors" ? fmt(s.electors) + " electors" : "margin " + fmt(s.margin) + " · " + pct(s.margin_pct)) }</div>`;
+  const r = $("#stage").getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  let tx = x - r.left + 14, ty = y - r.top + 16;
+  if (tx + w > W - 8) tx = x - r.left - w - 12; if (ty + h > H - 8) ty = y - r.top - h - 12;
+  tip.style.left = Math.max(6, tx) + "px"; tip.style.top = Math.max(6, ty) + "px"; tip.classList.add("on");
+}
+seatSel.on("pointermove", (e, f) => { if (e.pointerType === "touch") return; if (state.hover !== f.seat.id) { state.hover = f.seat.id; mark(); } showTip(f.seat, e.clientX, e.clientY); })
+  .on("pointerleave", () => { if (tapSeat) return; state.hover = null; mark(); tip.classList.remove("on"); })
+  .on("click", (e, f) => { if (e.defaultPrevented) return;
+    if (e.pointerType === "touch" || lastTouch) { e.stopPropagation(); if (tapSeat === f.seat.id) return closeTap(); tapSeat = f.seat.id; state.hover = f.seat.id; mark(); showTip(f.seat, e.clientX, e.clientY); tip.classList.add("tap"); return; }   // a tap shows the card; the card's button opens the seat
+    go({ st: f.seat.st, seat: f.seat.id }); });
+let tapSeat = null, lastTouch = false;
+addEventListener("pointerdown", e => { lastTouch = e.pointerType === "touch"; }, true);
+function closeTap(){ if (!tapSeat) return; tapSeat = null; state.hover = null; mark(); tip.classList.remove("on", "tap"); }
+document.addEventListener("click", e => { if (tapSeat && !e.target.closest("#tip")) closeTap(); });
+tip.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) { const s = byId.get(b.dataset.open); closeTap(); go({ st: s.st, seat: s.id }); } });
+
+/* ---------- House view: 543 dots, one per seat, largest party first from the left */
+function buildHouse(el, w){
+  const rows = 12, r1 = w / 2 - 5, r0 = r1 * 0.36, radii = d3.range(rows).map(i => r0 + (r1 - r0) * i / (rows - 1));
+  const sum = d3.sum(radii); let counts = radii.map(r => Math.round(543 * r / sum)); counts[rows - 1] += 543 - d3.sum(counts);
+  const pos = [];
+  radii.forEach((r, i) => { const n = counts[i]; for (let j = 0; j < n; j++) { const a = Math.PI - Math.PI * (j + 0.5) / n; pos.push({ a, r, x: w / 2 + r * Math.cos(a), y: r1 + 18 - r * Math.sin(a) }); } });
+  pos.sort((p, q) => q.a - p.a || p.r - q.r);
+  const order = new Map(meta.parties.map((p, i) => [p.key, i]));
+  const sorted = seats.slice().sort((a, b) => order.get(a.y24.party) - order.get(b.y24.party) || a.st.localeCompare(b.st) || a.no - b.no);
+  sorted.forEach((s, i) => { s.hx = pos[i].x; s.hy = pos[i].y; });
+  const dot = Math.min(3.5, (r1 - r0) / (rows - 1) / 2 - 0.55);
+  const h = r1 + 26;
+  const sv = d3.select(el).attr("viewBox", [0, 0, w, h]);
+  sv.selectAll("line").data([0]).join("line").attr("x1", w / 2).attr("x2", w / 2).attr("y1", 11).attr("y2", 17).attr("stroke", "#14202B").attr("stroke-width", 1);
+  sv.selectAll("text.maj").data([0]).join("text").attr("class", "maj").attr("x", w / 2).attr("y", 8).attr("text-anchor", "middle").attr("style", "font:400 9.5px var(--mono);fill:#47535E").text("272");
+  sv.selectAll("circle").data(sorted, s => s.id).join("circle").attr("cx", s => s.hx).attr("cy", s => s.hy).attr("r", dot)
+    .on("pointerenter", (e, s) => { state.hover = s.id; mark(); houseText(s); })
+    .on("pointerleave", () => { state.hover = null; mark(); houseText(null); })
+    .on("click", (e, s) => go({ st: s.st, seat: s.id }));
+  sv.selectAll("text.mid").data([0, 1]).join("text").attr("class", "mid").attr("x", w / 2).attr("text-anchor", "middle")
+    .attr("y", i => h - (i ? 6 : 22)).attr("id", i => "house-t" + i)
+    .attr("style", i => i ? "font:400 10px var(--mono);fill:#47535E" : "font:750 25px var(--display);font-stretch:80%;fill:#14202B");
+  houseText(null);
+}
+function houseText(s){
+  const a = $("#house-t0"), b = $("#house-t1"); if (!a) return;
+  if (s) { a.textContent = s.title.length > 15 ? s.title.slice(0, 14) + "…" : s.title; a.style.fontSize = "17px"; b.textContent = s.p24.short; }
+  else { a.style.fontSize = "27px"; a.textContent = "543"; b.textContent = "seats"; }
+}
+
+/* ---------- rail */
+const panel = $("#panel");
+const chip = p => `<i class="chip" style="background:${p ? p.colour : GREY}"></i>`;
+const cardCache = new Map(), cardTint = (c, t) => d3.interpolateLab("#F6F7F3", c)(t);
+const splitLead = t => { const m = String(t || "").replace(/\s+/g, " ").trim().match(/^(.*?\.)\s+(?=[A-Z0-9"(])(.*)$/s); return m ? [m[1], m[2]] : [String(t || "").replace(/\s+/g, " ").trim(), ""]; };
+function miniMap(features, colour){
+  const collection = { type: "FeatureCollection", features: features.map(g => g.type === "Feature" ? g : { type: "Feature", properties: {}, geometry: g }) };
+  const mp = d3.geoPath(d3.geoIdentity().reflectY(true).fitSize([92, 56], collection));
+  return features.map((f, i) => `<path d="${mp(f)}" fill="${colour(f, i)}" stroke="#FBFCFA" stroke-width=".8" stroke-linejoin="round"/>`).join("");
+}
+function randomMiniMap(d, t){
+  let geo = t.objects.blocks.geometries.slice(), blocks = d.blocks;
+  const p = d.plans.neutral[0]; let assign = p.assign;
+  const gid = g => g.properties && g.properties.id;
+  if (geo.every(g => gid(g) != null) && blocks.every(b => b.id != null)) {
+    const at = new Map(blocks.map((b, i) => [String(b.id), i])), kept = geo.filter(g => at.has(String(gid(g))));
+    const first = kept.map(g => at.get(String(gid(g)))), used = new Set(first), perm = first.concat(blocks.map((_, i) => i).filter(i => !used.has(i)));
+    geo = kept; blocks = perm.map(i => blocks[i]); assign = perm.map(i => assign[i]);
+  }
+  const members = d3.range(d.n_seats).map(() => []);
+  assign.forEach((s, i) => { if (geo[i]) members[s].push(geo[i]); });
+  let lead = p.lead;
+  if (!lead) {
+    const sums = d3.range(d.n_seats).map(() => d.sides.map(() => 0));
+    assign.forEach((s, i) => blocks[i].votes.forEach((v, j) => { sums[s][j] += v; }));
+    lead = sums.map(v => d3.maxIndex(v));
+  }
+  const shapes = members.map(m => topojson.merge(t, m));
+  return miniMap(shapes, (g, i) => cardTint(d.sides[lead[i]].colour, .82));
+}
+function cardData(key){
+  if (!cardCache.has(key)) {
+    const file = (meta.draw_files || {})[key] || key, get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
+    cardCache.set(key, Promise.all([get(`draw-${file}.json`), get(`draw-${file}.topo.json`)]).then(([d, t]) => ({ d, t })));
+  }
+  return cardCache.get(key);
+}
+window.MapCards = function(host, code, pressed){
+  const st = ST.get(code), variants = (meta.draw_variants || {})[code], alone = (meta.draw_alone || {})[code], x15 = (meta.draw_x15_reasons || {})[code];
+  const parts = (meta.draw_reason_parts || {})[code], bill = (meta.draw_seats_bill || {})[code];
+  const random = (meta.draw || []).includes(code) ? { key: code } : { why: (meta.draw_reasons || {})[code], parts };
+  const more = variants && variants[1] ? { key: variants[1].key, n: (meta.draw_n_seats || {})[variants[1].key] }
+    : alone ? { key: alone.key, n: alone.n_seats } : x15 ? { why: x15.reason, n: x15.n_seats, parts: x15.lead ? { lead: x15.lead, more: x15.more } : null }
+    : { why: (meta.draw_reasons || {})[code], parts, n: bill };
+  const features = fc.features.filter(f => f.seat.st === code), paleMap = miniMap(features, () => CTX);
+  const card = (kind, label, spec) => {
+    const go = kind === "today" ? "#" + code : spec.key ? "#draw-" + spec.key : "";
+    const span = kind === "today" ? `${st.seats} seat${st.seats === 1 ? "" : "s"}` : spec.key ? `${fmt((meta.draw_n_maps || {})[spec.key])} drawings` : "Not drawn. See why";
+    const body = kind === "today" ? miniMap(features, f => (P.get(f.seat.y24.party) || {}).colour || GREY) : paleMap;
+    return `<button type="button" class="opt${go ? "" : " off"}" data-card="${kind}"${go ? ` data-go="${go}"` : ` data-why="${kind}" aria-expanded="false"`}${spec.key && kind !== "today" ? ` data-view="${esc(spec.key)}"` : ""} aria-pressed="${pressed === kind}"><svg class="${kind === "today" ? "" : "pale"}" viewBox="0 0 92 56" aria-hidden="true" focusable="false">${body}</svg><b>${esc(label)}</b><span>${span}</span></button>`;
+  };
+  const slot = host.querySelector("[data-card-strip]");
+  slot.innerHTML = `<div class="opts" data-cards="${code}" role="group" aria-label="Ways to draw ${esc(st.name)}'s seats">${card("today", "Today's lines", {})}${card("random", "Lines drawn at random", random)}${card("more", more.n ? `With ${more.n} seats` : "With more seats", more)}</div>`;
+  const reason = (kind, spec) => {
+    if (spec.key || !spec.why) return "";
+    const [lead, rest] = spec.parts ? [spec.parts.lead, spec.parts.more || ""] : splitLead(spec.why);   // the lead and the rest as the data file splits them, when it does
+    const line = kind === "random" ? (meta.draw_reason_line || {})[code] : "";   // one approved line about today's seat count, as given (Meghalaya)
+    return `<section class="why-pane" data-why="${kind}" hidden>${line ? `<p class="why-line">${esc(line)}</p>` : `<p class="why-lead">${esc(lead)}</p>`}${rest ? `<details class="fold"><summary>The figures behind this</summary><p class="why-more">${esc(rest)}</p></details>` : ""}</section>`;
+  };
+  host.querySelector(".hypl").insertAdjacentHTML("afterend", reason("random", random) + reason("more", more));
+  const strip = slot.querySelector(".opts");
+  strip.addEventListener("click", e => {
+    const b = e.target.closest("button.opt"); if (!b) return;
+    if (b.dataset.go) { location.hash = b.dataset.go; return; }
+    const pane = host.querySelector(`.why-pane[data-why="${b.dataset.why}"]`), show = pane.hidden;
+    host.querySelectorAll(".why-pane").forEach(p => { p.hidden = true; });
+    strip.querySelectorAll(".opt.off").forEach(p => p.setAttribute("aria-expanded", "false"));
+    pane.hidden = !show; b.setAttribute("aria-expanded", String(show));
+  });
+  strip.querySelectorAll("[data-view]").forEach(b => {
+    cardData(b.dataset.view).then(({ d, t }) => {
+      if (!b.isConnected) return;
+      const sv = b.querySelector("svg"); sv.innerHTML = randomMiniMap(d, t); sv.classList.remove("pale");
+    }).catch(e => console.warn("cards: " + e.message));
+  });
+};
+window.MapCards.split = splitLead; document.dispatchEvent(new Event("mapcards"));
+function tallyRows(list){
+  const c = d3.rollup(list, v => v.length, partyKey);
+  const rows = Array.from(c, ([k, n]) => ({ k, n, p: P.get(k) })).sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+  return rows.map(r => `<li><button type="button" data-party="${esc(r.k)}" aria-pressed="${state.party === r.k}">${chip(r.p)}<span class="s">${esc(r.p.short)}</span><span class="f">${esc(r.p.full)}</span><span class="d"></span><span class="n">${r.n}</span></button></li>`);
+}
+// The path bar. Each step is a place; the small arrow beside it opens a list of that step's siblings, so a reader can change
+// State or seat without going back up. Lists are in a fixed order: States by name, seats by their number. Previous and next
+// follow the same lists (keys [ and ]); they are list order, never neighbours on the map.
+const statesByName = meta.states.slice().sort((a, b) => d3.ascending(a.name, b.name));
+const seatsOf = code => seats.filter(x => x.st === code).sort((a, b) => a.no - b.no);
+function around(){
+  const list = state.seat ? seatsOf(state.st).map(x => ({ t: "seat", st: x.st, id: x.id, s: x, name: x.title })) : state.st ? statesByName.map(x => ({ t: "state", st: x.code, id: x.code, name: x.name })) : null;
+  if (!list || list.length < 2) return null;
+  const i = list.findIndex(x => x.id === (state.seat || state.st)); return { list, i, prev: list[(i - 1 + list.length) % list.length], next: list[(i + 1) % list.length] };
+}
+function crumb(){
+  const s = state.seat && byId.get(state.seat), st = state.st && ST.get(state.st), a = around();
+  const mb = (kind, label, what) => `<button type="button" class="mb${label ? "" : " ar"}" data-menu="${kind}" aria-haspopup="listbox" aria-expanded="false" aria-label="${what}">${label}<i aria-hidden="true">▾</i></button>`;
+  const cg = h => `<span class="cg">${h}</span>`;     // a name and its menu arrow stay together when the row wraps
+  return `<nav class="crumb" aria-label="Where you are">` + (st ? `<button type="button" data-go="india">India</button>` : `<b>India</b>`) + `<span>›</span>` +
+    (!st ? mb("state", meta.states.length + " States and UTs", "Choose a State or UT")
+      : cg((s ? `<button type="button" data-go="st">${esc(st.name)}</button>` : `<b>${esc(st.name)}</b>`) + mb("state", "", "Change State or UT")) + `<span>›</span>` +
+        (s ? cg(`<b>${esc(s.title)}</b>` + mb("seat", "", "Change seat")) : mb("seat", st.seats + (st.seats === 1 ? " seat" : " seats"), "Choose a seat"))) +
+    (a ? `<span class="pn"><button type="button" data-step="-1" aria-label="Previous: ${esc(a.prev.name)}" title="Previous: ${esc(a.prev.name)}  [">‹</button><em>${a.i + 1} of ${a.list.length}</em><button type="button" data-step="1" aria-label="Next: ${esc(a.next.name)}" title="Next: ${esc(a.next.name)}  ]">›</button></span>` : "") + `</nav>`;
+}
+function step(d){ const a = around(); if (!a) return; const x = d < 0 ? a.prev : a.next, f = (document.activeElement || {}).dataset || {}; go(x.t === "seat" ? { st: x.st, seat: x.id } : { st: x.st });
+  if (f.step) { const b = $(`#panel [data-step="${f.step}"]`); if (b) b.focus(); } }
+const menu = $("#menu"); let mrows = [], mcur = -1, mbtn = null, mtype = "", mtypeAt = 0;
+function openMenu(kind, btn){
+  if (mbtn === btn) return closeMenu();
+  closeMenu(); mbtn = btn; btn.setAttribute("aria-expanded", "true");
+  mrows = kind === "state" ? statesByName.map(x => ({ t: "state", st: x.code, id: x.code, name: x.name, r: x.seats + (x.seats === 1 ? " seat" : " seats"), tag: (meta.draw || []).includes(x.code) }))
+    : seatsOf(state.st).map(x => ({ t: "seat", st: x.st, id: x.id, s: x, name: x.title, no: x.no }));
+  menu.innerHTML = (kind === "state" ? `<div class="gh"><span>States and UTs, A to Z</span>${(meta.draw || []).length ? `<i><u></u> has a "different lines" view</i>` : ""}</div>` : `<div class="gh"><span>${esc(ST.get(state.st).name)}: seats, by number</span></div>`) +
+    mrows.map((x, i) => `<button type="button" role="option" data-m="${i}"${x.id === (kind === "state" ? state.st : state.seat) ? ' class="here" aria-current="true"' : ""}><span class="l">${x.t === "seat" ? `<em>${x.no}</em>` + chip(x.s.p24) : ""}<b>${esc(x.name)}</b>${x.tag ? "<u></u>" : ""}</span>${x.r ? `<span class="r">${x.r}</span>` : ""}</button>`).join("");
+  const rr = $(".rail").getBoundingClientRect(), br = btn.getBoundingClientRect();
+  menu.style.top = Math.round(br.bottom - rr.top + 7) + "px"; menu.style.maxHeight = Math.max(160, Math.round(rr.bottom - br.bottom - 15)) + "px"; menu.classList.add("on");
+  const here = menu.querySelector(".here"); if (here) { here.scrollIntoView({ block: "center" }); }
+  mcur = -1;
+}
+function closeMenu(){ if (!mbtn) return; mbtn.setAttribute("aria-expanded", "false"); mbtn = null; mrows = []; mcur = -1; menu.classList.remove("on"); menu.innerHTML = ""; unpreview(); }
+function setM(i, scroll){ mcur = i; menu.querySelectorAll("button[data-m]").forEach((b, j) => { b.classList.toggle("cur", j === mcur); if (j === mcur && scroll) b.scrollIntoView({ block: "nearest" }); }); preview(mrows[mcur]); }
+function pickM(i){ const x = mrows[i]; if (!x) return; const kind = mbtn.dataset.menu, kb = document.activeElement === mbtn; closeMenu(); recent = [x].concat(recent.filter(y => !(y.t === x.t && y.id === x.id))).slice(0, 5); go(x.t === "seat" ? { st: x.st, seat: x.id } : { st: x.st }); if (kb) { const b = $(`#panel [data-menu="${kind}"]`); if (b) b.focus(); } }
+menu.addEventListener("pointermove", e => { const b = e.target.closest("button[data-m]"); if (b && +b.dataset.m !== mcur) setM(+b.dataset.m, false); });
+menu.addEventListener("pointerleave", () => setM(-1, false));
+menu.addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (b) pickM(+b.dataset.m); });
+document.addEventListener("click", e => { if (mbtn && !e.target.closest("#menu") && !e.target.closest("[data-menu]")) closeMenu(); });
+addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); if (typing || document.documentElement.dataset.draw || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (mbtn) {
+    const n = mrows.length, at = mcur < 0 ? mrows.findIndex(x => x.id === (state.seat || state.st)) : mcur;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setM(((at < 0 && e.key === "ArrowUp" ? 0 : at) + (e.key === "ArrowDown" ? 1 : -1) + n) % n, true); }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); setM(e.key === "Home" ? 0 : n - 1, true); }
+    else if (e.key === "Enter" || e.key === " ") { if (mcur >= 0) { e.preventDefault(); pickM(mcur); } }
+    else if (e.key === "Tab") closeMenu();
+    else if (e.key === "Escape") { e.preventDefault(); const b = mbtn; setTimeout(() => { closeMenu(); b.focus(); }, 0); }   /* after this key's other listeners: the page's own Escape must still see the menu open */
+    else if (e.key.length === 1 && /\S/.test(e.key)) { const now = Date.now(); mtype = (now - mtypeAt < 700 ? mtype : "") + e.key.toLowerCase(); mtypeAt = now; const j = mrows.findIndex(x => norm(x.name).startsWith(mtype)); if (j >= 0) setM(j, true); }
+    return;
+  }
+  if (e.key === "[" || e.key === "]") { e.preventDefault(); step(e.key === "[" ? -1 : 1); }
+});
+{ const bill = $("#why-bill"), home = bill.parentNode, next = bill.nextSibling, mq = matchMedia("(max-width: 860px)");
+  const feat = $("#feat"); const place = () => { if (mq.matches) { $(".soi-m").before($(".deck-m")); $(".deck-m").after(feat, bill); } else { $("#panel").before(feat); $("#read-body").prepend(bill); } }; place(); mq.addEventListener("change", place); }
+{ const t = $("#read-t"), mq = matchMedia("(max-width: 860px)"); t.setAttribute("aria-expanded", mq.matches ? "false" : "true");
+  t.addEventListener("click", () => { if (mq.matches) t.setAttribute("aria-expanded", t.getAttribute("aria-expanded") === "true" ? "false" : "true"); });
+  mq.addEventListener("change", () => t.setAttribute("aria-expanded", mq.matches ? "false" : "true")); }
+const lakh = n => (n / 1e5).toFixed(1) + " lakh";
+const MEASURE = {
+  margin:  { h: "Winning margins in 2024", get: s => s.margin_pct, polled: true, show: v => pct(v), tick: v => v + (v === 40 ? "+" : ""), dom: [0, 42], step: 2, col: v => d3.interpolateLab("#E6E8E4", "#59616A")(Math.sqrt(Math.min(v, 40) / 40)),
+             top: "Widest wins", low: "Closest wins", sub: l => `The winner's lead over the runner-up, in points of the valid vote. ${l.filter(s => s.margin_pct < 5).length} of 542 seats were won by under 5 points. Surat had no poll.` },
+  turnout: { h: "Turnout in 2024", get: s => s.turnout, polled: true, show: v => pct(v), tick: v => v + "%", dom: null, step: 2, col: v => TURN(v),
+             top: "Highest turnout", low: "Lowest turnout", sub: () => "Votes polled as a share of electors, in the 542 seats that held a poll." },
+  electors:{ h: "Electors per seat", get: s => s.electors, polled: false, show: v => lakh(v), tick: v => v / 1e5, dom: null, step: 1e5, col: v => ELEC(v),
+             top: "Most electors", low: "Fewest electors", sub: l => { const a = d3.least(l, s => s.electors), b = d3.greatest(l, s => s.electors); return `Electors on each seat's roll in 2024. Smallest: ${esc(a.title)}, ${fmt(a.electors)}. Middle seat: ${lakh(d3.median(l, s => s.electors))}. Largest: ${esc(b.title)}, ${lakh(b.electors)}.`; } }
+};
+function renderMeasure(){
+  const M = MEASURE[state.mode], list = seats.filter(s => !(M.polled && s.unopposed)), val = M.get;
+  const sorted = list.slice().sort((a, b) => val(a) - val(b)), med = d3.median(list, val), lo = sorted[0], hi = sorted[sorted.length - 1];
+  const dom = M.dom || [Math.floor(val(lo) / M.step) * M.step, Math.ceil((val(hi) + 1e-9) / M.step) * M.step];
+  const bins = d3.bin().domain(dom).thresholds(d3.range(dom[0], dom[1], M.step)).value(s => Math.min(val(s), dom[1] - 1e-9))(list);
+  const w = 352, hh = 118, x = d3.scaleLinear().domain(dom).range([1, w - 1]), y = d3.scaleLinear().domain([0, d3.max(bins, b => b.length)]).range([0, hh - 22]);
+  const ticks = d3.ticks(dom[0], dom[1], 6).filter(t => t > dom[0] && t < dom[1]);
+  const row = (s, i) => `<li><button type="button" data-seat="${s.id}"><span class="t"><span style="font:400 11px var(--mono);color:var(--ink-3);width:12px">${i + 1}</span>${state.mode === "margin" ? chip(s.p24) : ""}${esc(s.title)}</span><span class="v">${M.show(val(s))}</span><span class="u">${esc(s.state)}</span></button></li>`;
+  panel.innerHTML = crumb() + `<h2>${M.h}</h2><p class="sub">${M.sub(list)}</p>
+    <svg class="hist" viewBox="0 0 ${w} ${hh + 24}" role="img" aria-label="${M.h}: how many seats fall in each band">
+      ${bins.map(b => b.length ? `<rect x="${x(b.x0) + 0.5}" y="${hh - y(b.length)}" width="${Math.max(1, x(b.x1) - x(b.x0) - 1)}" height="${y(b.length)}" fill="${M.col((b.x0 + b.x1) / 2)}" stroke="rgba(20,32,43,.28)" stroke-width=".5"><title>${b.length} seats</title></rect>` : "").join("")}
+      <line x1="0" x2="${w}" y1="${hh}" y2="${hh}" stroke="#14202B" stroke-width="1"/>
+      ${ticks.map(t => `<line x1="${x(t)}" x2="${x(t)}" y1="${hh}" y2="${hh + 4}" stroke="#14202B" stroke-width=".8"/><text x="${x(t)}" y="${hh + 15}" text-anchor="middle">${M.tick(t)}</text>`).join("")}
+      <line x1="${x(Math.min(med, dom[1]))}" x2="${x(Math.min(med, dom[1]))}" y1="12" y2="${hh}" stroke="#14202B" stroke-width="1" stroke-dasharray="2 2"/>
+      <text x="${x(med) + (x(med) > w - 150 ? -5 : 5)}" y="10" text-anchor="${x(med) > w - 150 ? "end" : "start"}" style="fill:#14202B">middle seat: ${M.show(med)}</text>
+    </svg>
+    <p class="house-cap">${state.mode === "electors" ? "Electors, in lakh (1 lakh is 100,000). Bar height is the number of seats." : state.mode === "margin" ? "Margin in points. Bar height is the number of seats. Wins by 40 points or more are in the last bar." : "Turnout. Bar height is the number of seats."}</p>
+    <h3>${M.top}</h3><ul class="rows">${sorted.slice(-5).reverse().map(row).join("")}</ul>
+    <h3>${M.low}</h3><ul class="rows">${sorted.slice(0, 5).map(row).join("")}</ul>`;
+}
+function renderIndia(){
+  if (state.mode !== "party") return renderMeasure();
+  const rows = tallyRows(seats), cut = 10, nInd = seats.filter(s => s.y24.party === "IND").length;
+  const real = seats.filter(s => !s.unopposed);
+  const pick = (k, f, v) => { const s = f(real); return `<li><button type="button" data-seat="${s.id}"><span class="k">${k}</span><span class="t">${chip(s.p24)}${esc(s.title)}</span><span class="v">${v(s)}</span><span class="u">${esc(s.state)}</span></button></li>`; };
+  panel.innerHTML = crumb() + `<h2>The 2024 result</h2><p class="sub">543 seats. 272 is a majority.</p>
+    <svg id="house" role="img" aria-label="543 seats as dots, grouped by party"></svg>
+    <p class="house-cap">One dot is one seat, grouped by party, largest first from the left. The tick marks seat 272, a majority.${few() ? ` The pale tone: ${otherP.length} other parties and ${nInd} independents, ${seats.filter(s => !BIG.has(s.y24.party)).length} seats in all.` : ""} Not the seating plan.</p>
+    <h3>Parties</h3><div class="tally-h"><span>seats won in 2024</span></div><ul class="tally">${(state.showAll ? rows : rows.slice(0, cut)).join("")}</ul>
+    ${rows.length > cut ? `<button type="button" class="more" id="more">${state.showAll ? "Show fewer" : "Show all " + (rows.length - (nInd ? 1 : 0)) + " parties" + (nInd ? " and independents" : "")}</button>` : ""}
+    <h3>Seats to look at</h3><ul class="rows">
+    ${pick("Closest win in 2024", l => d3.least(l, s => s.margin), s => fmt(s.margin) + " votes")}
+    ${pick("Widest win in 2024", l => d3.greatest(l, s => s.margin), s => fmt(s.margin) + " votes")}
+    ${pick("Most electors", () => d3.greatest(seats, s => s.electors), s => fmt(s.electors))}
+    ${pick("Fewest electors", () => d3.least(seats, s => s.electors), s => fmt(s.electors))}
+    ${pick("Highest turnout", l => d3.greatest(l, s => s.turnout), s => pct(s.turnout))}
+    ${pick("Lowest turnout", l => d3.least(l, s => s.turnout), s => pct(s.turnout))}
+    </ul>`;
+  buildHouse($("#house"), 352);
+}
+const soiM = $(".soi-m"), soiParent = soiM.parentNode, soiNext = soiM.nextSibling;
+function restoreSoi(){ if (soiM.parentNode !== soiParent) soiParent.insertBefore(soiM, soiNext); }
+function renderState(){
+  const st = ST.get(state.st), list = seats.filter(s => s.st === state.st).sort((a, b) => a.no - b.no);
+  const c = d3.rollups(list, v => v.length, partyKey).sort((a, b) => b[1] - a[1]);
+  const el = d3.sum(list, s => s.electors);
+  panel.innerHTML = crumb() + `<h2>${esc(st.name)}</h2><p class="sub">${list.length} of 543 seats · ${fmt(el)} electors in 2024${st.segments ? " · " + fmt(st.segments) + " assembly segments" : ""}</p>
+    <div class="kicker">Same votes, different lines</div><div data-card-strip></div><p class="hypl">Hypothetical; not a prediction; not a proposal.</p><div class="credit-slot"></div>
+    <div class="sbar">${c.map(([k, n]) => `<i style="width:${100 * n / list.length}%;background:${P.get(k).colour}" title="${esc(k)} ${n}"></i>`).join("")}</div>
+    <ul class="tally">${tallyRows(list).join("")}</ul>
+    <details class="fold"><summary>All ${list.length} seat${list.length === 1 ? "" : "s"}, winners and margins</summary><h3>Seats <span style="font-weight:450;letter-spacing:.04em;text-transform:none;color:var(--ink-3)">· ${state.mode === "electors" ? "electors in 2024" : state.mode === "turnout" ? "turnout in 2024" : "2024 winning margin, in points"}</span></h3><p class="sub" style="margin:-3px 0 5px">The name under each seat is its 2024 winner. Seat names are as in the Election Commission's 2024 report.</p><ul class="rows">${list.map(s => `<li><button type="button" data-seat="${s.id}"><span class="t">${chip(s.p24)}${esc(s.title)}${s.type !== "GEN" ? ` <span style="font:400 10px var(--mono);color:var(--ink-3)">${s.type}</span>` : ""}</span><span class="v">${state.mode === "electors" ? lakh(s.electors) : s.unopposed ? "unopposed" : state.mode === "turnout" ? pct(s.turnout) : pct(s.margin_pct)}</span><span class="u">${esc(s.win) + " · " + esc(s.p24.short)}</span></button></li>`).join("")}</ul></details>` + oneSeat(state.st);
+  window.MapCards(panel, state.st, "today");
+  panel.querySelector(".credit-slot").replaceWith(soiM);
+}
+/* One-seat States and UTs: the seat and its assembly segments (one-seat-2024.json, a byte copy of the data owner's file), loaded on first need */
+let ONE = null, oneAsked = false;
+function oneSeat(code){
+  if (!ONE) { if (!oneAsked && ST.get(code) && ST.get(code).seats === 1) { oneAsked = true; fetch("one-seat-2024.json").then(r => r.ok ? r.json() : { units: [] }).catch(() => ({ units: [] })).then(j => { ONE = j; if (state.st && !state.seat) render(); }); } return ""; }
+  const u = (ONE.units || []).find(x => x.code === code); if (!u) return "";
+  const s = u.seat, pc = k => (P.get(k) || {}).colour || GREY, ps = k => (P.get(k) || {}).short || k;
+  let h = `<h3>The seat and its assembly segments${u.segments.length ? ` <span style="font-weight:450;letter-spacing:.04em;text-transform:none;color:var(--ink-3)">· turnout on voting machines</span>` : ""}</h3>
+    <div class="facts"><div><b>${fmt(s.margin)}</b><span>margin, ${s.margin_pct_of_candidate_votes.toFixed(2)}% of candidate votes</span></div><div><b>${fmt(s.candidates)}</b><span>candidates</span></div><div><b>${fmt(s.nota_votes)}</b><span>NOTA votes</span></div></div>
+    <div class="cand"><span class="n">${esc(tc(s.winner))}</span><span class="v">${fmt(s.winner_votes)}</span><span class="pty"><b>${esc(ps(s.winner_party))}</b> won</span></div>
+    <div class="cand"><span class="n">${esc(tc(s.runner_up))}</span><span class="v">${fmt(s.runner_up_votes)}</span><span class="pty"><b>${esc(ps(s.runner_up_party))}</b> second</span></div>`;
+  if (u.segments.length) h += `<ul class="segs">${u.segments.map(g => `<li><span class="t"><i>${g.no}</i>${esc(g.name)}</span><span class="v">${pct(g.machine_turnout_pct)}</span>
+      <span class="u"><b>${esc(ps(g.leader_party))}</b> led by ${fmt(g.lead_over_second)} · ${fmt(g.electors)} electors · ${fmt(g.machine_votes)} machine votes</span>
+      <span class="bar">${g.shares_pct.map(x => `<i style="width:${x.pct}%;background:${pc(x.party)}" title="${esc(ps(x.party))} ${x.pct}%"></i>`).join("")}</span></li>`).join("")}</ul>`;
+  if (u.segments_note) h += `<p class="sub noline" style="margin-top:6px">${esc(u.segments_note)}</p>`;
+  h += `<ul class="lim one">${(ONE.notes || []).map(n => `<li>${esc(n)}</li>`).join("")}${(ONE.sources || []).map(x => `<li>${/^https:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>` : esc(x.label)}</li>`).join("")}</ul>`;
+  return h;
+}
+function renderSeat(){
+  const s = byId.get(state.seat), p = s.p24, typ = { GEN: "General seat", SC: "Reserved for Scheduled Castes", ST: "Reserved for Scheduled Tribes" }[s.type] || s.type;
+  let h = crumb() + `<h2>${esc(s.title)}</h2><p class="sub">Seat ${s.no} of ${ST.get(s.st).seats} in ${esc(s.state)} · ${typ}</p>`;
+  { const st = ST.get(s.st); if (st.name_eci && st.name_eci !== st.name) h += `<p class="sub eci">In the 2024 results: ${esc(st.name_eci)}</p>`; }   // the Election Commission's spelling, only where it differs
+  h += `<div class="who"><span class="sw" style="background:${p.colour}"></span><div><div class="nm">${esc(s.win)}</div><div class="pt">Won in 2024 · ${esc(p.full)}</div></div></div>
+    <p class="sub today"><a href="https://sansad.in/ls/members" target="_blank" rel="noopener">Today's member: Lok Sabha website</a></p>`;
+  if (s.unopposed) {
+    h += `<div class="facts"><div><b>${fmt(s.electors)}</b><span>electors in 2024</span></div><div><b>1</b><span>candidate left on the ballot</span></div><div><b>No poll</b><span>elected unopposed</span></div></div>
+      <p class="note">Surat had one candidate after the others withdrew or were rejected, so no votes were cast. The Election Commission's vote reports cover the other 542 seats.</p>`;
+  } else {
+    h += `<div class="facts"><div><b>${pct(s.margin_pct)}</b><span>margin, ${fmt(s.margin)} votes</span></div><div><b>${pct(s.turnout)}</b><span>turnout</span></div><div><b>${(s.electors / 1e5).toFixed(1)} <small style="font-size:12px;font-weight:600">lakh</small></b><span>electors</span></div></div>`;
+    h += `<h3>2024 result</h3>`;
+    const top = s.cands[0].votes;
+    s.cands.slice(0, 5).forEach(c => { const cp = P.get(c.party);
+      h += `<div class="cand"><span class="n">${esc(tc(c.name))}</span><span class="v">${fmt(c.votes)} · ${pct(100 * c.votes / s.valid)}</span><span class="pty"><b>${esc(cp ? cp.short : c.party)}</b>${(n => n && n !== (cp ? cp.short : c.party) ? " " + esc(n) : "")((meta.party_names || {})[c.party])}</span><span class="bar"><i style="width:${100 * c.votes / top}%;background:${cp ? cp.colour : "#B4BAC0"}"></i></span></div>`; });
+    h += `<p class="sub" style="font-size:12px;margin-top:8px;border-top:1px solid var(--rule);padding-top:7px">${s.n_cand} candidates · ${fmt(s.valid)} valid votes · NOTA ${fmt(s.nota)} · ${s.segments} assembly segments. Shares are of the valid vote.</p>`;
+  }
+  panel.innerHTML = h;
+}
+const cue = $("#morecue");
+function snap(){                                   // end the visible part of the panel on a whole row, never through one
+  panel.style.maxHeight = ""; cue.hidden = true;
+  if (getComputedStyle(panel).overflowY === "visible" || panel.scrollHeight <= panel.clientHeight + 2) return;
+  cue.hidden = false;
+  const top = panel.getBoundingClientRect().top - panel.scrollTop, lim = panel.clientHeight; let best = 0;
+  panel.querySelectorAll("li, .cand, p, h2, h3, .facts, .who, svg, .opts, .sbar, .tally-h, .more").forEach(el => { const b = el.getBoundingClientRect().bottom - top; if (b <= lim && b > best) best = b; });
+  if (best > lim * 0.55) panel.style.maxHeight = Math.ceil(best + 7) + "px";
+}
+panel.addEventListener("scroll", () => { cue.hidden = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 3; }, { passive: true });
+function render(){ { const wd = $("#why-draw"); if (wd && !wd.firstChild && (meta.draw || []).length) {   // the way in to the line-drawing view: every State that has one, in the order of the States list
+      const ds = meta.states.filter(x => meta.draw.includes(x.code));
+      wd.innerHTML = ds.length === 1 ? `<a href="#draw-${ds[0].code}">Same votes, different lines: ${esc(ds[0].name)} →</a>`
+        : `<details class="lv"><summary>See ${ds.length} States</summary><div>${ds.map(x => `<a href="#draw-${x.code}">${esc(x.name)}</a>`).join("")}<p class="lvnote">States without a line view show the reason in their panel.</p></div></details>`;
+      wd.hidden = false; } }
+  restoreSoi(); (state.seat ? renderSeat : state.st ? renderState : renderIndia)(); panel.scrollTop = 0; paint(); snap(); }
+panel.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.seat) { const s = byId.get(b.dataset.seat); go({ st: s.st, seat: s.id }); }
+  else if (b.dataset.go === "india") go({});
+  else if (b.dataset.go === "st") go({ st: state.st });
+  else if (b.dataset.menu) openMenu(b.dataset.menu, b);
+  else if (b.dataset.step) step(+b.dataset.step);
+  else if (b.dataset.party) { state.party = state.party === b.dataset.party ? null : b.dataset.party; panel.querySelectorAll("[data-party]").forEach(x => x.setAttribute("aria-pressed", x.dataset.party === state.party)); paint(); }
+  else if (b.id === "more") { state.showAll = !state.showAll; const y = panel.scrollTop; renderIndia(); paint(); snap(); panel.scrollTop = y; }
+});
+
+/* ---------- navigation */
+function go(t, opts){
+  const prevSt = state.st, prevSeat = state.seat, moved = PHONE.matches && ((t.st || null) !== prevSt || (t.seat || null) !== prevSeat);
+  if (moved) leftAt.set(ownHash, scrollY);        // phones: remember where the reader was in this view
+  closeMenu(); state.st = t.st || null; state.seat = t.seat || null; document.body.classList.toggle("chosen", !!state.st); state.party = null; state.hover = null; tip.classList.remove("on");
+  render(); const sr = $("#stage").getBoundingClientRect(); if (W && (sr.width !== W || sr.height !== H)) layout(); if (W) drawLabels();
+  const dur = opts && opts.instant ? 0 : undefined;
+  if (!state.st) home(dur);
+  else if (state.seat && prevSt === state.st && !(opts && opts.instant)) { /* stay: same State, just select */
+    const f = byId.get(state.seat).f, p0 = T.apply(f.b[0]), p1 = T.apply(f.b[1]), box = stateFit(state.st, f);
+    if (box !== ST.get(state.st).b || p1[0] < 0 || p0[0] > W || p1[1] < 0 || p0[1] > H) fit(box, 0.86);
+  } else fit(stateFit(state.st, state.seat ? byId.get(state.seat).f : null), 0.86, dur);
+  setHash();
+  if (moved) scrollTo(0, opts && opts.back ? leftAt.get(ownHash) || 0 : 0);   // phones: a new choice shows from the map down; Back returns to the place the reader left
+}
+const PHONE = matchMedia("(max-width:860px)"), leftAt = new Map();
+function stateFit(code, f){
+  const b = ST.get(code).b;
+  if (!f) return b;
+  const w = f.b[1][0] - f.b[0][0], h = f.b[1][1] - f.b[0][1], sw = b[1][0] - b[0][0], sh = b[1][1] - b[0][1];
+  const kS = Math.min((W - 80) / sw, (H - (W > 700 ? 70 : 166)) / sh) * 0.86;   // zoom the State view would use
+  if (Math.max(w, h) * kS >= 170) return b;     // already large on screen at State zoom
+  if (f.seg == null) { let n = 0; d3.geoStream(f, { point(){ n++; }, lineStart(){}, lineEnd(){}, polygonStart(){}, polygonEnd(){}, sphere(){} }); f.seg = path.measure(f) / Math.max(1, n); }
+  // Long side of the seat as a share of the view: 0.36 when the outline is detailed, down to 0.2 when it has few points.
+  // (0.4 / 0.27 was tried: the neighbours' labels left the frame and three critics scored that seat frame 5, against 7 for this one.)
+  const side = Math.min(W - 80, H - 70) * 0.86, long = Math.max(w, h), kDetail = 11 / f.seg;
+  const frac = Math.max(0.2, Math.min(0.36, kDetail * long / side));
+  const cx = (f.b[0][0] + f.b[1][0]) / 2, cy = (f.b[0][1] + f.b[1][1]) / 2, r = long / frac / 2;
+  return [[cx - r, cy - r], [cx + r, cy + r]];
+}
+let ownHash = "";
+function setHash(){
+  if (hashTokens()[0] === "draw") return;          // the line-drawing view (draw.js) owns the hash while it is open
+  const h = (state.seat ? state.seat.replace("_", "-") : state.st || "india") + (state.mode !== "party" ? "-" + state.mode : "") + (STILL && hashTokens().includes("still") ? "-still" : "");
+  ownHash = "#" + h; try { if (location.hash !== ownHash) location.hash = h; } catch (e) {}
+}
+function fromHash(instant, back){
+  const tk = hashTokens(); let st = null, seat = null;
+  if (tk[0] === "draw") { const c = (/^[SU]\d\d/.exec(tk[1] || "") || [])[0]; if (c && ST.has(c) && state.st !== c) go({ st: c }, { instant: true }); return; }
+  if (/^[SU]\d\d$/.test(tk[0] || "")) { st = ST.has(tk[0]) ? tk[0] : null; if (st && /^\d+$/.test(tk[1] || "") && byId.has(st + "_" + tk[1])) seat = st + "_" + tk[1]; }
+  const m = tk.find(x => MODES[x]); state.mode = m || "party";
+  go({ st, seat }, { instant, back });
+  const pk = tk.find(x => x.startsWith("p") && P.has(decodeURIComponent(x.slice(1))));
+  if (pk) { state.party = decodeURIComponent(pk.slice(1)); paint(); }
+}
+addEventListener("hashchange", () => { if (location.hash !== ownHash) fromHash(false, true); });
+addEventListener("keydown", e => { if (e.key === "Escape" && document.activeElement !== $("#q") && !document.documentElement.dataset.draw && !mbtn) { if (state.seat) go({ st: state.st }); else if (state.st) go({}); } });
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { state.mode = b.dataset.mode; if (state.seat) paint(); else render(); setHash(); });
+
+/* ---------- search: one box for States, seats, members and lines views.
+   The order is fixed and blind to party: by kind; inside a kind, a match at the start of the name, then at the start of a word,
+   then anywhere; then by name. Nothing is suggested: an empty box shows only the places this reader has opened. */
+const q = $("#q"), hits = $("#hits"), loc = $("#loc"); let cur = -1, found = [], recent = [];
+const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+const KINDS = [["state", "States and UTs", 4], ["seat", "Seats", 5], ["member", "Winners in 2024", 5], ["lines", "Same votes, different lines", 3]];
+const idx = [], addIdx = rows => rows.forEach(r => { r.key = norm(r.name); idx.push(r); });
+addIdx(meta.states.map(s => ({ t: "state", name: s.name, st: s.code, id: s.code })));
+addIdx(seats.map(s => ({ t: "seat", name: s.title, st: s.st, id: s.id, s })));
+addIdx(seats.map(s => ({ t: "member", name: s.win, st: s.st, id: s.id, s })));   // the 2024 winner of each seat
+addIdx(meta.states.filter(s => (meta.draw || []).includes(s.code)).map(s => ({ t: "lines", name: s.name, st: s.code, id: s.code })));
+const hl = (name, v) => { const k = norm(name), i = v ? k.indexOf(v) : -1; return i < 0 || k.length !== name.length ? esc(name) : esc(name.slice(0, i)) + "<mark>" + esc(name.slice(i, i + v.length)) + "</mark>" + esc(name.slice(i + v.length)); };
+function rowHtml(x, i, v){
+  const nm = `<b>${hl(x.name, v)}</b>`, st = ST.get(x.st), sn = st ? st.name : "";
+  const [l, r] = x.t === "state" ? [nm, st.seats + (st.seats === 1 ? " seat" : " seats")]
+    : x.t === "seat" ? [chip(x.s.p24) + nm, sn + " · seat " + x.s.no]
+    : x.t === "member" ? [chip(x.s.p24) + nm + (x.s.p24 ? `<em>${esc(x.s.p24.short)}</em>` : ""), x.s.title + ", " + sn]
+    : [nm, "how its seat lines could differ"];
+  return `<button type="button" role="option" id="hit${i}" data-i="${i}"><span class="l">${l}</span><span class="r">${esc(r)}</span></button>`;
+}
+function drawHits(groups, v){
+  let i = 0;
+  hits.innerHTML = groups.length ? groups.map(g => `<div class="gh"><span>${g.label}</span>${g.n > g.rows.length ? `<i>${g.rows.length} of ${g.n}</i>` : ""}</div>` + g.rows.map(x => rowHtml(x, i++, v)).join("")).join("")
+    : v ? `<div class="none">Nothing matches “${esc(q.value.trim())}”. Try the name of a State, a seat or a member.</div>` : "";
+  const on = !!hits.innerHTML; hits.classList.toggle("on", on); q.setAttribute("aria-expanded", on); q.removeAttribute("aria-activedescendant"); hits.scrollTop = 0;
+}
+function search(){
+  const v = norm(q.value); cur = -1; unpreview();
+  if (!v.length) { found = recent.slice(); return drawHits(found.length ? [{ label: "Where you have been", n: found.length, rows: found }] : [], ""); }
+  if (v.length < 2) { found = []; return drawHits([], ""); }
+  const groups = KINDS.map(([t, label, cap]) => {
+    const all = idx.filter(x => x.t === t).map(x => { const i = x.key.indexOf(v); return i < 0 ? null : [i === 0 ? 0 : x.key[i - 1] === " " ? 1 : 2, x]; }).filter(Boolean)
+      .sort((a, b) => a[0] - b[0] || d3.ascending(a[1].key, b[1].key) || d3.ascending(a[1].id, b[1].id));
+    return { label, n: all.length, rows: all.slice(0, cap).map(a => a[1]) }; }).filter(g => g.n);
+  found = groups.flatMap(g => g.rows); drawHits(groups, v);
+}
+// the row under the keys or the pointer is shown on the map before anything moves: a ring where it is, or a pointer at the edge when it is out of view
+function unpreview(){ loc.innerHTML = ""; if (state.hover) { state.hover = null; mark(); } }
+function preview(x){
+  if (!x || document.documentElement.dataset.draw) return unpreview();
+  const hov = x.s ? x.s.id : null; if (state.hover !== hov) { state.hover = hov; mark(); }
+  const bx = x.s ? x.s.f.b : x.box ? x.box : ST.get(x.st).b; if (!bx) { loc.innerHTML = ""; return; }
+  const [[x0, y0], [x1, y1]] = bx, c = T.apply([(x0 + x1) / 2, (y0 + y1) / 2]), r = Math.max(15, Math.hypot(x1 - x0, y1 - y0) / 2 * T.k + 5);
+  if (c[0] > 8 && c[0] < W - 8 && c[1] > 8 && c[1] < H - 8) loc.innerHTML = r < (x.s ? 70 : Math.min(W, H) * 0.42) /* a seat that is large on screen already has its dark outline */ ? `<i class="ring" style="left:${c[0]}px;top:${c[1]}px;width:${2 * r}px;height:${2 * r}px"></i>` : "";
+  else { const ex = Math.max(96, Math.min(W - 96, c[0])), ey = Math.max(28, Math.min(H - (ex > W - 240 ? 132 : ex < 330 ? 96 : 28), c[1])) /* clear of the zoom buttons and the colour switch */, a = Math.atan2(c[1] - ey, c[0] - ex) * 180 / Math.PI;
+    loc.innerHTML = `<span class="edge" style="left:${ex}px;top:${ey}px"><i style="transform:rotate(${a.toFixed(0)}deg)">→</i>${esc(x.name)}</span>`; }
+}
+function setCur(i, scroll){
+  cur = i; hits.querySelectorAll("button[data-i]").forEach((b, j) => { b.classList.toggle("cur", j === cur); b.setAttribute("aria-selected", j === cur); if (j === cur && scroll) b.scrollIntoView({ block: "nearest" }); });
+  if (cur >= 0) q.setAttribute("aria-activedescendant", "hit" + cur); else q.removeAttribute("aria-activedescendant");
+  preview(found[cur]);
+}
+function closeHits(){ hits.classList.remove("on"); q.setAttribute("aria-expanded", "false"); cur = -1; unpreview(); }
+function choose(i){
+  const x = found[i]; if (!x) return;
+  recent = [x].concat(recent.filter(y => !(y.t === x.t && y.id === x.id))).slice(0, 5);
+  closeHits(); q.value = ""; q.blur();
+  if (x.t === "lines") location.hash = "draw-" + x.id;
+  else if (document.documentElement.dataset.draw) location.hash = x.t === "state" ? x.st : x.id.replace("_", "-");
+  else go(x.t === "state" ? { st: x.st } : { st: x.st, seat: x.id });
+}
+q.addEventListener("input", search);
+q.addEventListener("focus", search);
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (found.length) setCur((cur + (e.key === "ArrowDown" ? 1 : -1) + found.length + (cur < 0 && e.key === "ArrowUp" ? 1 : 0)) % found.length, true); }
+  else if (e.key === "Enter") choose(cur < 0 ? 0 : cur);
+  else if (e.key === "Escape") { e.stopPropagation(); if (hits.classList.contains("on") && q.value) { q.value = ""; search(); } else { closeHits(); q.blur(); } }
+});
+hits.addEventListener("pointermove", e => { const b = e.target.closest("button[data-i]"); if (b && +b.dataset.i !== cur) setCur(+b.dataset.i, false); });
+hits.addEventListener("pointerleave", () => setCur(-1, false));
+hits.addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) choose(+b.dataset.i); });
+document.addEventListener("click", e => { if (!e.target.closest(".find")) closeHits(); });
+addEventListener("keydown", e => { if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); q.focus(); } });
+
+/* ---------- checks list */
+$("#checks-cap").textContent = meta.counts.checks_pass + " of " + meta.counts.checks + " automatic checks pass. They compare this page's numbers with the totals in the sources:";
+$("#checks").innerHTML = meta.checks.map(c => `<li>${esc(c)}</li>`).join("");
+
+/* ---------- start */
+layout(); fromHash(true); onZoom();
+{ const refit = () => { if (document.body.classList.contains("zoomed")) return; const u = JSON.stringify(clearUI); layout(); if (JSON.stringify(clearUI) === u) return; mark(); if (state.st) fit(stateFit(state.st, state.seat ? byId.get(state.seat).f : null), 0.86, 0); else home(0); onZoom(); };
+  refit(); document.fonts && document.fonts.ready.then(refit);
+  let pend = document.body.classList.contains("zoomed");   // opened on a State: fit again the first time the page is back at India's whole view
+  zoom.on("end.refit", e => { if (pend && e.transform.k === 1 && !e.transform.x && !e.transform.y) { pend = false; refit(); } }); }   // the legend and the web fonts change the boxes India must clear
+if (!STILL) {                                      // one opening move: the map fills in from north to south
+  const y0 = d3.min(fc.features, f => f.c[1]), y1 = d3.max(fc.features, f => f.c[1]);
+  seatSel.style("opacity", 0).transition().delay(f => 80 + 620 * (f.c[1] - y0) / (y1 - y0)).duration(420).style("opacity", null);
+}
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { layout(); mark(); if (state.st) fit(stateFit(state.st, state.seat ? byId.get(state.seat).f : null), 0.86, 0); else home(0); onZoom(); snap(); }, 120); });
+document.fonts && document.fonts.ready.then(snap);
+document.documentElement.dataset.ready = "1";
+})();
+</script>
+<script src="draw.js"></script>
+</body>
+</html>
